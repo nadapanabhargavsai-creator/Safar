@@ -6,11 +6,13 @@ import '../state/safar_app_state.dart';
 import '../theme/safar_theme.dart';
 import '../widgets/safar_brand.dart';
 import 'explore_screen.dart';
+import 'find_ride_screen.dart';
 import 'my_rides_screen.dart';
 import 'offer_ride_screen.dart';
 import 'profile_screen.dart';
 
-/// Adaptive 4-tab navigation shell fitting mobile, tablet, and desktop systems.
+/// Adaptive 5-tab navigation shell fitting mobile, tablet, and desktop systems:
+/// Explore, Offer Ride, Find Ride, My Rides, Profile.
 /// - Compact screens (< 840px): bottom 64px NavigationBar.
 /// - Wide desktop/tablet screens (>= 840px): left NavigationRail.
 class MainShell extends StatelessWidget {
@@ -23,10 +25,11 @@ class MainShell extends StatelessWidget {
     return AnimatedBuilder(
       animation: appState,
       builder: (context, _) {
-        final safeIndex = appState.currentTabIndex.clamp(0, 3);
+        final safeIndex = appState.currentTabIndex.clamp(0, 4);
         final screens = [
           ExploreScreen(appState: appState),
           OfferRideScreen(appState: appState),
+          FindRideScreen(appState: appState),
           MyRidesScreen(appState: appState),
           ProfileScreen(appState: appState),
         ];
@@ -92,6 +95,10 @@ class MainShell extends StatelessWidget {
                             label: Text('Offer Ride'),
                           ),
                           NavigationRailDestination(
+                            icon: Icon(LucideIcons.search),
+                            label: Text('Find Ride'),
+                          ),
+                          NavigationRailDestination(
                             icon: Icon(LucideIcons.car),
                             label: Text('My Rides'),
                           ),
@@ -140,6 +147,15 @@ class MainShell extends StatelessWidget {
                         color: SafarColors.emerald,
                       ),
                       label: 'Offer Ride',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(LucideIcons.search, size: 20),
+                      selectedIcon: Icon(
+                        LucideIcons.search,
+                        size: 20,
+                        color: SafarColors.emerald,
+                      ),
+                      label: 'Find Ride',
                     ),
                     NavigationDestination(
                       icon: Icon(LucideIcons.car, size: 20),

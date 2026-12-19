@@ -105,7 +105,7 @@ class RideConfirmationScreen extends StatelessWidget {
                 label: 'View in My Rides',
                 icon: LucideIcons.list,
                 onPressed: () {
-                  appState.setTabIndex(2);
+                  appState.setTabIndex(3);
                   Navigator.of(context).popUntil((route) => route.isFirst);
                 },
               ),

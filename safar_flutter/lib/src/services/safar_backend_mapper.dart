@@ -146,16 +146,16 @@ class SafarBackendMapper {
       (distanceKm * (mappedVehicle.isBike ? 1.7 : 2.1)).round(),
     );
     final fuelRate = mappedVehicle.isBike ? 4.0 : 12.0;
-    final totalFuelInr = math.max(
-      mappedVehicle.isBike ? 20 : 60,
-      (distanceKm * fuelRate).round(),
+    final rawFuelInr = math.max(
+      mappedVehicle.isBike ? 15.0 : 35.0,
+      distanceKm * fuelRate,
     );
-    final openSeats = mappedVehicle.isBike
-        ? 1
-        : math.max(1, vehicle.totalSeats - 1);
+    final totalFuelInr = rawFuelInr.round();
+    // Match SafarMatchingEngine's exact unrounded division before rounding so
+    // Explore cards match calculateCompatibility / Request Sent rupee-for-rupee.
     final perSeatInr = math.max(
-      mappedVehicle.isBike ? 15 : 25,
-      (totalFuelInr / (openSeats + 1)).round(),
+      mappedVehicle.isBike ? 10 : 20,
+      (rawFuelInr / 2.0).round(),
     );
 
     final waypointStops = stops

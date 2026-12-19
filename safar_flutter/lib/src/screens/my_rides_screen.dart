@@ -143,7 +143,7 @@ class MyRidesScreen extends StatelessWidget {
           emptyMessage:
               'Search for a compatible corridor or offer seats on your next campus trip.',
           emptyActionLabel: 'Find a Ride',
-          onEmptyAction: () => appState.setTabIndex(0),
+          onEmptyAction: () => appState.setTabIndex(2),
         ),
         _JourneyList(
           appState: appState,
@@ -161,7 +161,7 @@ class MyRidesScreen extends StatelessWidget {
           emptyMessage:
               'Your shared rides and petrol split history will appear here.',
           emptyActionLabel: 'Find a Ride',
-          onEmptyAction: () => appState.setTabIndex(0),
+          onEmptyAction: () => appState.setTabIndex(2),
         ),
         _JourneyList(
           appState: appState,
@@ -170,7 +170,7 @@ class MyRidesScreen extends StatelessWidget {
           emptyMessage:
               'Cancelled bookings, cancelled offers, and declined requests appear here.',
           emptyActionLabel: 'Find a Ride',
-          onEmptyAction: () => appState.setTabIndex(0),
+          onEmptyAction: () => appState.setTabIndex(2),
         ),
       ],
     );

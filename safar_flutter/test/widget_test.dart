@@ -1017,7 +1017,7 @@ void main() {
       ).clearSnackBars();
       await _pumpFrames(tester, 6, const Duration(seconds: 1));
 
-      // Open structured ride search from Explore's filter icon (Find Ride tab removed)
+      // Switch to Find Ride tab from Explore's filter icon (also directly on main nav)
       await tester.tap(find.byTooltip('Filter departure, time & seats'));
       await _pumpFrames(tester, 8);
 
@@ -1138,6 +1138,7 @@ void main() {
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
       expect(find.text('Safar'), findsOneWidget);
+      expect(find.text('Find Ride'), findsOneWidget);
 
       // 2. Desktop / wide viewport (1280x800) -> left NavigationRail + full-width Explore
       tester.view.physicalSize = const Size(1280, 800);
@@ -1146,6 +1147,7 @@ void main() {
       expect(find.byType(NavigationRail), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text('Safar'), findsOneWidget);
+      expect(find.text('Find Ride'), findsOneWidget);
       expect(find.text('Riya Reddy'), findsOneWidget);
     },
   );

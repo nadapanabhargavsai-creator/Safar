@@ -221,11 +221,11 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
           action: SnackBarAction(
             label: 'My Rides',
             textColor: SafarColors.emerald,
-            onPressed: () => widget.appState.setTabIndex(2),
+            onPressed: () => widget.appState.setTabIndex(3),
           ),
         ),
       );
-      widget.appState.setTabIndex(2);
+      widget.appState.setTabIndex(3);
     } on SafarApiException catch (e) {
       if (!mounted) return;
       setState(() {

@@ -266,7 +266,18 @@ class DemoEndpoint extends Endpoint {
           t.vehicleId.equals(vehicleId) &
           t.status.equals(RideStatus.active),
     );
-    if (existing != null) return 1;
+    if (existing != null) {
+      // Refresh stale demo departures so repeat judge demos always stay current.
+      if (existing.departureTime.isBefore(
+        DateTime.now().toUtc().add(const Duration(minutes: 10)),
+      )) {
+        await Ride.db.updateRow(
+          session,
+          existing.copyWith(departureTime: departureTime),
+        );
+      }
+      return 1;
+    }
 
     await session.db.transaction((transaction) async {
       final inserted = await Ride.db.insertRow(

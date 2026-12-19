@@ -14,7 +14,6 @@ import '../theme/safar_theme.dart';
 import '../widgets/route_map_canvas.dart';
 import '../widgets/safar_brand.dart';
 import '../widgets/safar_cards.dart';
-import 'find_ride_screen.dart';
 import 'ride_confirmation_screen.dart';
 import 'route_details_screen.dart';
 
@@ -313,11 +312,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   void _openStructuredSearch() {
-    Navigator.of(context).push(
-      SafarPageRoute(
-        builder: (_) => FindRideScreen(appState: widget.appState),
-      ),
-    );
+    widget.appState.setTabIndex(2);
   }
 
   Widget _buildHeader(CampusStop? gpsStop) {
@@ -381,7 +376,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         ),
         IconButton(
           tooltip: 'Profile',
-          onPressed: () => widget.appState.setTabIndex(3),
+          onPressed: () => widget.appState.setTabIndex(4),
           icon: const Icon(
             LucideIcons.user,
             size: 20,
@@ -595,15 +590,30 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     return matches
         .map(
-          (match) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: RideOfferCard(
-              match: match,
-              showReasons: true,
-              onTap: () => _openRouteDetails(match),
-              onRequest: () => _quickRequestRide(match),
-            ),
-          ),
+          (match) {
+            final isOwnRide = match.ride.backendDriverId != null &&
+                match.ride.backendDriverId == widget.appState.currentUserId;
+            final alreadyRequested =
+                widget.appState.hasActiveJoinForRide(match.ride.backendRideId);
+            final actionLabel = isOwnRide
+                ? 'Your Ride'
+                : alreadyRequested
+                ? 'Requested'
+                : 'Request';
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: RideOfferCard(
+                match: match,
+                showReasons: true,
+                requestLabel: actionLabel,
+                onTap: () => _openRouteDetails(match),
+                onRequest: (isOwnRide || alreadyRequested)
+                    ? () => widget.appState.setTabIndex(3)
+                    : () => _quickRequestRide(match),
+              ),
+            );
+          },
         )
         .toList();
   }

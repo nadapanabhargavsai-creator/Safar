@@ -91,6 +91,7 @@ class RideOfferCard extends StatefulWidget {
   final RideMatchPreview match;
   final VoidCallback onTap;
   final VoidCallback? onRequest;
+  final String requestLabel;
   final bool showReasons;
 
   const RideOfferCard({
@@ -98,6 +99,7 @@ class RideOfferCard extends StatefulWidget {
     required this.match,
     required this.onTap,
     this.onRequest,
+    this.requestLabel = 'Request',
     this.showReasons = true,
   });
 
@@ -334,7 +336,7 @@ class _RideOfferCardState extends State<RideOfferCard> {
                           vertical: 10,
                         ),
                       ),
-                      child: const Text('Request'),
+                      child: Text(widget.requestLabel),
                     ),
                   ],
                 ),

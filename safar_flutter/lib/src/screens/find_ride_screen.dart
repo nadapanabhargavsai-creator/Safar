@@ -39,7 +39,10 @@ class _FindRideScreenState extends State<FindRideScreen> {
     super.initState();
     _pickup = SafarPreviewData.stops[0];
     _destination = SafarPreviewData.stops[4];
-    final base = DateTime.now().add(const Duration(hours: 1));
+    final offers = widget.appState.offers;
+    final base = offers.isNotEmpty
+        ? offers.first.departureTime
+        : DateTime.now().add(const Duration(minutes: 45));
     _preferredDeparture = DateTime(
       base.year,
       base.month,
