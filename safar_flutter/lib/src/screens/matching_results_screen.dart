@@ -2,6 +2,7 @@ import 'dart:async';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../animations/ride_arrival_and_success.dart';
 import '../animations/ride_searching_animation.dart';
@@ -119,11 +120,14 @@ class _MatchingResultsScreenState extends State<MatchingResultsScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (_scanning || widget.appState.isSearchingMatches)
-                    const RideSearchingAnimation()
+                  if (_scanning || widget.appState.isSearchingMatches) ...[
+                    const RideSearchingAnimation(),
+                    const SizedBox(height: 12),
+                    const SafarRideSkeletonList(count: 2),
+                  ]
                   else if (widget.appState.searchError != null)
                     SafarEmptyState(
-                      icon: Icons.cloud_off_rounded,
+                      icon: LucideIcons.cloudOff,
                       title: 'Could not complete ride match',
                       message: widget.appState.searchError!,
                       actionLabel: 'Retry Match',
@@ -131,7 +135,7 @@ class _MatchingResultsScreenState extends State<MatchingResultsScreen> {
                     )
                   else if (results.isEmpty)
                     SafarEmptyState(
-                      icon: Icons.search_off_rounded,
+                      icon: LucideIcons.search,
                       title: 'No rides with ${widget.query.passengers} seat(s) open',
                       message:
                           'Try reducing passenger count or adjusting your departure window.',

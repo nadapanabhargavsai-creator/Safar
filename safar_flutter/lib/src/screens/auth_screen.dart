@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../animations/animated_ride_button.dart';
 import '../animations/safar_motion.dart';
@@ -252,7 +253,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                 decoration: const InputDecoration(
                                   labelText: 'Full Name',
                                   hintText: 'e.g. Aarav Mehta',
-                                  prefixIcon: Icon(Icons.person_outline),
+                                  prefixIcon: Icon(LucideIcons.user, size: 18),
                                 ),
                                 validator: (value) {
                                   if (_isRegister &&
@@ -269,7 +270,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                 decoration: const InputDecoration(
                                   labelText: 'College / University',
                                   hintText: 'e.g. National Institute of Tech',
-                                  prefixIcon: Icon(Icons.school_outlined),
+                                  prefixIcon: Icon(LucideIcons.graduationCap, size: 18),
                                 ),
                                 validator: (value) {
                                   if (_isRegister &&
@@ -288,7 +289,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               decoration: const InputDecoration(
                                 labelText: 'College Email',
                                 hintText: 'name@jntuh.ac.in',
-                                prefixIcon: Icon(Icons.alternate_email_rounded),
+                                prefixIcon: Icon(LucideIcons.mail, size: 18),
                               ),
                               validator: (value) {
                                 final v = value?.trim() ?? '';
@@ -306,15 +307,16 @@ class _AuthScreenState extends State<AuthScreen> {
                               decoration: InputDecoration(
                                 labelText: 'Password',
                                 hintText: 'Minimum 6 characters',
-                                prefixIcon: const Icon(Icons.lock_outline),
+                                prefixIcon: const Icon(LucideIcons.lock, size: 18),
                                 suffixIcon: IconButton(
                                   onPressed: () => setState(
                                     () => _obscurePassword = !_obscurePassword,
                                   ),
                                   icon: Icon(
                                     _obscurePassword
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
+                                        ? LucideIcons.eye
+                                        : LucideIcons.eyeOff,
+                                    size: 18,
                                   ),
                                 ),
                               ),
@@ -367,7 +369,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               label: _isRegister
                                   ? 'Create Student Account'
                                   : 'Continue to Safar',
-                              icon: Icons.directions_car_rounded,
+                              icon: LucideIcons.car,
                               isLoading: _submitting,
                               driveForwardOnTap: true,
                               onPressed: _submit,
@@ -375,19 +377,19 @@ class _AuthScreenState extends State<AuthScreen> {
                             const SizedBox(height: 12),
                             OutlinedButton.icon(
                               onPressed: _submitting ? null : _fillDemoStudent,
-                              icon: const Icon(Icons.auto_fix_high_rounded),
+                              icon: const Icon(LucideIcons.sparkles, size: 16),
                               label: const Text('Fill Sample Student Credentials'),
                             ),
                             const SizedBox(height: 10),
                             OutlinedButton.icon(
                               onPressed: _submitting ? null : _enterDemoMode,
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: SafarColors.amber,
+                                foregroundColor: SafarColors.emerald,
                                 side: BorderSide(
-                                  color: SafarColors.amber.withValues(alpha: 0.5),
+                                  color: SafarColors.emerald.withValues(alpha: 0.45),
                                 ),
                               ),
-                              icon: const Icon(Icons.bolt_rounded),
+                              icon: const Icon(LucideIcons.zap, size: 16),
                               label: const Text('DEMO MODE · Seed Hyderabad & Enter'),
                             ),
                           ],

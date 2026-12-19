@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../animations/animated_ride_button.dart';
 import '../animations/safar_motion.dart';
@@ -207,9 +208,9 @@ class _FindRideScreenState extends State<FindRideScreen> {
                       child: const Row(
                         children: [
                           Icon(
-                            Icons.auto_graph_rounded,
-                            color: SafarColors.emeraldBright,
-                            size: 28,
+                            LucideIcons.route,
+                            color: SafarColors.emerald,
+                            size: 24,
                           ),
                           SizedBox(width: 14),
                           Expanded(
@@ -262,39 +263,42 @@ class _FindRideScreenState extends State<FindRideScreen> {
                                       ? null
                                       : _useCurrentGps,
                                   icon: const Icon(
-                                    Icons.my_location_rounded,
+                                    LucideIcons.locateFixed,
                                     size: 16,
-                                    color: SafarColors.sky,
+                                    color: SafarColors.emerald,
                                   ),
                                   label: const Text(
-                                    'Use My GPS',
-                                    style: TextStyle(color: SafarColors.sky),
+                                    'Use GPS',
+                                    style: TextStyle(color: SafarColors.emerald),
                                   ),
                                 ),
                                 IconButton.outlined(
                                   tooltip: 'Swap pickup & destination',
                                   onPressed: _swapStops,
-                                  icon: const Icon(Icons.swap_vert_rounded),
+                                  icon: const Icon(
+                                    LucideIcons.arrowUpDown,
+                                    size: 16,
+                                  ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 12),
                             SafarLocationField(
-                              label: 'Pickup Hub / Hyderabad Location',
+                              label: 'Pickup Location',
                               selected: _pickup,
                               availableStops: stopsList,
-                              icon: Icons.trip_origin_rounded,
-                              iconColor: SafarColors.emeraldBright,
+                              icon: LucideIcons.mapPin,
+                              iconColor: SafarColors.emerald,
                               onSelected: (value) =>
                                   setState(() => _pickup = value),
                             ),
                             const SizedBox(height: 12),
                             SafarLocationField(
-                              label: 'Destination Hub / Hyderabad Location',
+                              label: 'Destination Location',
                               selected: _destination,
                               availableStops: stopsList,
-                              icon: Icons.location_on_rounded,
-                              iconColor: SafarColors.sky,
+                              icon: LucideIcons.navigation,
+                              iconColor: SafarColors.textPrimary,
                               onSelected: (value) =>
                                   setState(() => _destination = value),
                             ),
@@ -332,7 +336,7 @@ class _FindRideScreenState extends State<FindRideScreen> {
                                 ),
                                 ChoiceChip(
                                   avatar: const Icon(
-                                    Icons.directions_car_filled_rounded,
+                                    LucideIcons.car,
                                     size: 16,
                                   ),
                                   label: const Text('Car Only'),
@@ -344,7 +348,7 @@ class _FindRideScreenState extends State<FindRideScreen> {
                                 ),
                                 ChoiceChip(
                                   avatar: const Icon(
-                                    Icons.two_wheeler_rounded,
+                                    LucideIcons.bike,
                                     size: 16,
                                   ),
                                   label: const Text('Bike / Pillion'),
@@ -383,8 +387,8 @@ class _FindRideScreenState extends State<FindRideScreen> {
                                   child: OutlinedButton.icon(
                                     onPressed: _pickDate,
                                     icon: const Icon(
-                                      Icons.calendar_today_outlined,
-                                      size: 17,
+                                      LucideIcons.calendar,
+                                      size: 16,
                                     ),
                                     label: Text(
                                       SafarPreviewData.formatDateShort(
@@ -398,8 +402,8 @@ class _FindRideScreenState extends State<FindRideScreen> {
                                   child: OutlinedButton.icon(
                                     onPressed: _pickTime,
                                     icon: const Icon(
-                                      Icons.schedule_rounded,
-                                      size: 18,
+                                      LucideIcons.clock,
+                                      size: 16,
                                     ),
                                     label: Text(
                                       SafarPreviewData.formatTime(
@@ -476,7 +480,7 @@ class _FindRideScreenState extends State<FindRideScreen> {
                               onPressed: !bikeOnly && _passengers > 1
                                   ? () => setState(() => _passengers--)
                                   : null,
-                              icon: const Icon(Icons.remove_rounded),
+                              icon: const Icon(LucideIcons.minus, size: 16),
                             ),
                             Padding(
                               padding: const EdgeInsets.symmetric(
@@ -495,7 +499,7 @@ class _FindRideScreenState extends State<FindRideScreen> {
                               onPressed: !bikeOnly && _passengers < 3
                                   ? () => setState(() => _passengers++)
                                   : null,
-                              icon: const Icon(Icons.add_rounded),
+                              icon: const Icon(LucideIcons.plus, size: 16),
                             ),
                           ],
                         ),
@@ -527,9 +531,7 @@ class _FindRideScreenState extends State<FindRideScreen> {
                       label: bikeOnly
                           ? 'Search Bike Pillion Rides'
                           : 'Search Compatible Rides',
-                      icon: bikeOnly
-                          ? Icons.two_wheeler_rounded
-                          : Icons.directions_car_rounded,
+                      icon: bikeOnly ? LucideIcons.bike : LucideIcons.car,
                       isLoading: _searching,
                       driveForwardOnTap: true,
                       onPressed: _searchRides,

@@ -77,11 +77,15 @@ class _SafarAppState extends State<SafarApp> {
 
   @override
   Widget build(BuildContext context) {
+    final isTest =
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    final theme = SafarTheme.dark(useGoogleFonts: !isTest);
+
     return MaterialApp(
       title: 'Safar. — One Platform. Endless Connections.',
       debugShowCheckedModeBanner: false,
-      theme: SafarTheme.dark(),
-      darkTheme: SafarTheme.dark(),
+      theme: theme,
+      darkTheme: theme,
       themeMode: ThemeMode.dark,
       home: SplashScreen(
         appState: _appState,

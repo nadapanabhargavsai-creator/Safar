@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../animations/animated_ride_button.dart';
@@ -136,16 +137,16 @@ class _RouteDetailsScreenState extends State<RouteDetailsScreen> {
                 passengerPickup: match.passengerPickup,
                 passengerDropoff: match.passengerDropoff,
                 userGpsStop: appState.currentLocationStop,
-                height: 225,
+                height: 200,
                 showDemandHalos: false,
-                showPreviewBadge: true,
+                showPreviewBadge: false,
               ),
               const SizedBox(height: 10),
               Align(
                 alignment: Alignment.centerRight,
                 child: OutlinedButton.icon(
                   onPressed: () => _openInGoogleMaps(context),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                  icon: const Icon(LucideIcons.externalLink, size: 16),
                   label: const Text('Open in Google Maps'),
                 ),
               ),
@@ -181,22 +182,17 @@ class _RouteDetailsScreenState extends State<RouteDetailsScreen> {
                 children: [
                   CompatibilityBadge(score: match.compatibilityScore),
                   MetricPill(
-                    icon: ride.vehicle.isBike
-                        ? Icons.two_wheeler_rounded
-                        : Icons.directions_car_filled_rounded,
+                    icon: ride.vehicle.isBike ? LucideIcons.bike : LucideIcons.car,
                     label: ride.vehicle.isBike ? 'Bike · Pillion' : 'Car',
-                    color: ride.vehicle.isBike
-                        ? SafarColors.sky
-                        : SafarColors.textSecondary,
                   ),
                   MetricPill(
-                    icon: Icons.alt_route_rounded,
+                    icon: LucideIcons.route,
                     label: '+${match.detourKm} km detour',
                   ),
                   MetricPill(
-                    icon: Icons.eco_outlined,
+                    icon: LucideIcons.leaf,
                     label: '${match.co2SavedKg} kg CO₂ saved',
-                    color: SafarColors.emeraldBright,
+                    color: SafarColors.emerald,
                   ),
                 ],
               ),
@@ -241,9 +237,9 @@ class _RouteDetailsScreenState extends State<RouteDetailsScreen> {
                                 if (ride.verifiedVehicle) ...[
                                   const SizedBox(width: 6),
                                   const Icon(
-                                    Icons.verified_rounded,
+                                    LucideIcons.badgeCheck,
                                     size: 16,
-                                    color: SafarColors.emeraldBright,
+                                    color: SafarColors.emerald,
                                   ),
                                 ],
                               ],
@@ -394,7 +390,7 @@ class _RouteDetailsScreenState extends State<RouteDetailsScreen> {
               Expanded(
                 child: AnimatedRideButton(
                   label: buttonLabel,
-                  icon: Icons.check_circle_outline_rounded,
+                  icon: LucideIcons.circleCheck,
                   isLoading: _submitting,
                   driveForwardOnTap: true,
                   onPressed: canRequest ? () => _confirmBooking(context) : null,

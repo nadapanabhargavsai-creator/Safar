@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../animations/animated_ride_button.dart';
 import '../animations/route_driving_animation.dart';
@@ -219,12 +220,12 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
           ),
           action: SnackBarAction(
             label: 'My Rides',
-            textColor: SafarColors.emeraldBright,
-            onPressed: () => widget.appState.setTabIndex(3),
+            textColor: SafarColors.emerald,
+            onPressed: () => widget.appState.setTabIndex(2),
           ),
         ),
       );
-      widget.appState.setTabIndex(3);
+      widget.appState.setTabIndex(2);
     } on SafarApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -298,9 +299,9 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                       primaryDestination: _destination,
                       userGpsStop: widget.appState.currentLocationStop,
                       onLocatePressed: _useCurrentGps,
-                      height: 185,
+                      height: 200,
                       showDemandHalos: false,
-                      showPreviewBadge: true,
+                      showPreviewBadge: false,
                     ),
                     const SizedBox(height: 12),
                     RouteDrivingAnimation(
@@ -319,7 +320,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                           number: 2,
                           label: _destination.name,
                           position: 0.92,
-                          color: SafarColors.sky,
+                          color: SafarColors.emerald,
                         ),
                       ],
                     ),
@@ -329,27 +330,22 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                       runSpacing: 8,
                       children: [
                         MetricPill(
-                          icon: isBike
-                              ? Icons.two_wheeler_rounded
-                              : Icons.directions_car_filled_rounded,
+                          icon: isBike ? LucideIcons.bike : LucideIcons.car,
                           label: _vehicleCategory.label,
-                          color: isBike
-                              ? SafarColors.sky
-                              : SafarColors.emeraldBright,
+                          color: SafarColors.emerald,
                         ),
                         MetricPill(
-                          icon: Icons.route_rounded,
+                          icon: LucideIcons.route,
                           label: '$distanceKm km route',
-                          color: SafarColors.emeraldBright,
                         ),
                         MetricPill(
-                          icon: Icons.timer_outlined,
+                          icon: LucideIcons.clock,
                           label: '~$durationMin min',
                         ),
                         MetricPill(
-                          icon: Icons.local_gas_station_rounded,
-                          label: 'Est. ₹$estPerSeat / seat split',
-                          color: SafarColors.emeraldBright,
+                          icon: LucideIcons.fuel,
+                          label: 'Est. ₹$estPerSeat / seat',
+                          color: SafarColors.emerald,
                         ),
                       ],
                     ),
@@ -379,39 +375,42 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                                       ? null
                                       : _useCurrentGps,
                                   icon: const Icon(
-                                    Icons.my_location_rounded,
+                                    LucideIcons.locateFixed,
                                     size: 16,
-                                    color: SafarColors.sky,
+                                    color: SafarColors.emerald,
                                   ),
                                   label: const Text(
-                                    'Use My GPS',
-                                    style: TextStyle(color: SafarColors.sky),
+                                    'Use GPS',
+                                    style: TextStyle(color: SafarColors.emerald),
                                   ),
                                 ),
                                 IconButton.outlined(
                                   tooltip: 'Swap stops',
                                   onPressed: _swapStops,
-                                  icon: const Icon(Icons.swap_vert_rounded),
+                                  icon: const Icon(
+                                    LucideIcons.arrowUpDown,
+                                    size: 16,
+                                  ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 12),
                             SafarLocationField(
-                              label: 'Pickup Hub / Hyderabad Location',
+                              label: 'Pickup Location',
                               selected: _pickup,
                               availableStops: stopsList,
-                              icon: Icons.trip_origin_rounded,
-                              iconColor: SafarColors.emeraldBright,
+                              icon: LucideIcons.mapPin,
+                              iconColor: SafarColors.emerald,
                               onSelected: (value) =>
                                   setState(() => _pickup = value),
                             ),
                             const SizedBox(height: 12),
                             SafarLocationField(
-                              label: 'Destination Hub / Hyderabad Location',
+                              label: 'Destination Location',
                               selected: _destination,
                               availableStops: stopsList,
-                              icon: Icons.location_on_rounded,
-                              iconColor: SafarColors.sky,
+                              icon: LucideIcons.navigation,
+                              iconColor: SafarColors.textPrimary,
                               onSelected: (value) =>
                                   setState(() => _destination = value),
                             ),
@@ -442,7 +441,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                               children: [
                                 ChoiceChip(
                                   avatar: const Icon(
-                                    Icons.directions_car_filled_rounded,
+                                    LucideIcons.car,
                                     size: 16,
                                   ),
                                   label: const Text('Car'),
@@ -452,7 +451,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                                 ),
                                 ChoiceChip(
                                   avatar: const Icon(
-                                    Icons.two_wheeler_rounded,
+                                    LucideIcons.bike,
                                     size: 16,
                                   ),
                                   label: const Text('Bike / Two-Wheeler'),
@@ -484,9 +483,8 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                                     ? 'Bike / Scooter Model'
                                     : 'Car Model',
                                 prefixIcon: Icon(
-                                  isBike
-                                      ? Icons.two_wheeler_rounded
-                                      : Icons.directions_car_outlined,
+                                  isBike ? LucideIcons.bike : LucideIcons.car,
+                                  size: 18,
                                 ),
                               ),
                             ),
@@ -540,8 +538,8 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                                   child: OutlinedButton.icon(
                                     onPressed: _pickDate,
                                     icon: const Icon(
-                                      Icons.calendar_today_outlined,
-                                      size: 17,
+                                      LucideIcons.calendar,
+                                      size: 16,
                                     ),
                                     label: Text(
                                       SafarPreviewData.formatDateShort(
@@ -555,8 +553,8 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                                   child: OutlinedButton.icon(
                                     onPressed: _pickTime,
                                     icon: const Icon(
-                                      Icons.schedule_rounded,
-                                      size: 18,
+                                      LucideIcons.clock,
+                                      size: 16,
                                     ),
                                     label: Text(
                                       SafarPreviewData.formatTime(
@@ -640,7 +638,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                                   onPressed: !isBike && _availableSeats > 1
                                       ? () => setState(() => _availableSeats--)
                                       : null,
-                                  icon: const Icon(Icons.remove_rounded),
+                                  icon: const Icon(LucideIcons.minus, size: 16),
                                 ),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -659,7 +657,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                                   onPressed: !isBike && _availableSeats < 4
                                       ? () => setState(() => _availableSeats++)
                                       : null,
-                                  icon: const Icon(Icons.add_rounded),
+                                  icon: const Icon(LucideIcons.plus, size: 16),
                                 ),
                               ],
                             ),
@@ -667,18 +665,23 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'Maximum Allowed Detour',
-                                  style: TextStyle(
-                                    color: SafarColors.textPrimary,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
+                                const Expanded(
+                                  child: Text(
+                                    'Maximum Allowed Detour',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: SafarColors.textPrimary,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Text(
                                   '${_maxDetourKm.toStringAsFixed(1)} km',
                                   style: const TextStyle(
-                                    color: SafarColors.emeraldBright,
+                                    color: SafarColors.emerald,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -723,9 +726,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                       label: isBike
                           ? 'Publish Bike Pillion Ride'
                           : 'Publish Ride Offer',
-                      icon: isBike
-                          ? Icons.two_wheeler_rounded
-                          : Icons.rocket_launch_rounded,
+                      icon: isBike ? LucideIcons.bike : LucideIcons.rocket,
                       isLoading: _publishing,
                       driveForwardOnTap: true,
                       onPressed: _publishOffer,

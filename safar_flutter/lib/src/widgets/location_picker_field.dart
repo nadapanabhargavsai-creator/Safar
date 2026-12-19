@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/preview_data.dart';
 import '../models/safar_models.dart';
@@ -51,8 +52,8 @@ class SafarLocationField extends StatelessWidget {
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
-          prefixIcon: Icon(icon, color: iconColor),
-          suffixIcon: const Icon(Icons.search_rounded, size: 20),
+          prefixIcon: Icon(icon, color: iconColor, size: 18),
+          suffixIcon: const Icon(LucideIcons.search, size: 18),
         ),
         child: Text(
           '${selected.name} (${selected.area})',

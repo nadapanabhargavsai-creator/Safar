@@ -33,6 +33,7 @@ dependencies:
   geolocator: ^14.0.1
   google_fonts: ^8.1.0
   latlong2: ^0.10.1
+  lucide_icons_flutter: ^4.0.5
   safar_client:
     path: ../safar_client
   serverpod_flutter: 4.2.0

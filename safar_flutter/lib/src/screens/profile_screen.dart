@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:safar_client/safar_client.dart';
 
 import '../animations/safar_motion.dart';
@@ -22,6 +23,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _checkingBackend = false;
+  bool _showDebugInfo = false;
   BackendHealth? _backendHealth;
   String? _backendError;
 
@@ -323,9 +325,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     if (profile.verifiedStudent) ...[
                                       const SizedBox(width: 6),
                                       const Icon(
-                                        Icons.verified_rounded,
-                                        color: SafarColors.emeraldBright,
-                                        size: 18,
+                                        LucideIcons.badgeCheck,
+                                        color: SafarColors.emerald,
+                                        size: 16,
                                       ),
                                     ],
                                   ],
@@ -353,7 +355,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           IconButton(
                             tooltip: 'Edit profile',
                             onPressed: () => _editProfileDialog(profile),
-                            icon: const Icon(Icons.edit_outlined),
+                            icon: const Icon(LucideIcons.pencil, size: 18),
                           ),
                         ],
                       ),
@@ -403,9 +405,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             child: Icon(
                               profile.vehicle?.isBike == true
-                                  ? Icons.two_wheeler_rounded
-                                  : Icons.directions_car_filled_rounded,
-                              color: SafarColors.emeraldBright,
+                                  ? LucideIcons.bike
+                                  : LucideIcons.car,
+                              color: SafarColors.emerald,
+                              size: 20,
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -504,8 +507,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           Row(
                             children: [
                               const Icon(
-                                Icons.dns_outlined,
-                                color: SafarColors.emeraldBright,
+                                LucideIcons.server,
+                                color: SafarColors.emerald,
+                                size: 20,
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -601,11 +605,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     );
                                   }
                                 },
-                                icon: const Icon(Icons.bolt_rounded, size: 16),
+                                icon: const Icon(LucideIcons.zap, size: 16),
                                 label: const Text('Seed Demo'),
                               ),
                             ],
                           ),
+                          const Divider(height: 22),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text(
+                              'Developer / Debug Info',
+                              style: TextStyle(fontSize: 13),
+                            ),
+                            subtitle: const Text(
+                              'Show raw GPS coordinates & hub diagnostics',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: SafarColors.textMuted,
+                              ),
+                            ),
+                            value: _showDebugInfo,
+                            activeThumbColor: SafarColors.emerald,
+                            onChanged: (v) =>
+                                setState(() => _showDebugInfo = v),
+                          ),
+                          if (_showDebugInfo) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              widget.appState.currentLocationStop != null
+                                  ? 'GPS: ${widget.appState.currentLocationStop!.area}'
+                                  : 'GPS: Not acquired yet',
+                              style: const TextStyle(
+                                color: SafarColors.textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -629,7 +664,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         color: SafarColors.coral.withValues(alpha: 0.45),
                       ),
                     ),
-                    icon: const Icon(Icons.logout_rounded),
+                    icon: const Icon(LucideIcons.logOut, size: 18),
                     label: const Text('Sign Out'),
                   ),
                   ],

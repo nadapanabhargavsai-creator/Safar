@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:safar/main.dart';
 import 'package:safar/src/animations/ride_arrival_and_success.dart';
 import 'package:safar/src/animations/ride_searching_animation.dart';
@@ -914,7 +915,7 @@ void main() {
 
       // Switch back to Driver token and refresh My Rides
       backend.setAuthToken(driverToken);
-      await tester.tap(find.byIcon(Icons.refresh_rounded));
+      await tester.tap(find.byIcon(LucideIcons.refreshCw));
       await _pumpFrames(tester, 8);
 
       // Step 4 & 6: Incoming passenger request visible with Accept / Reject
@@ -922,6 +923,8 @@ void main() {
       expect(find.textContaining('Meera Pillion'), findsOneWidget);
 
       // Step 5: View proposed optimized route
+      await tester.drag(find.byType(ListView).first, const Offset(0, -220));
+      await tester.pump();
       await tester.ensureVisible(find.text('Optimize').first);
       await tester.tap(find.text('Optimize').first);
       await _pumpFrames(tester, 8);
@@ -937,7 +940,14 @@ void main() {
 
       expect(find.textContaining('Confirmed Passengers (1)'), findsOneWidget);
 
+      ScaffoldMessenger.of(
+        tester.element(find.byType(Scaffold).first),
+      ).clearSnackBars();
+      await _pumpFrames(tester, 6, const Duration(seconds: 1));
+
       // Step 8: Mark journey completed
+      await tester.drag(find.byType(ListView).first, const Offset(0, -180));
+      await tester.pump();
       await tester.ensureVisible(find.text('Complete').first);
       await tester.tap(find.text('Complete').first);
       await _pumpFrames(tester, 10);
@@ -962,38 +972,46 @@ void main() {
 
       await _pumpFrames(tester, 10);
 
-      // Search "kukatpally" on Explore -> finds seeded Hyderabad rides
+      // Verify clean 3-zone Explore header, quick picks, segmented toggle, subtle caption, and expandable map
+      expect(find.text('Safar'), findsOneWidget);
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('College'), findsOneWidget);
+      expect(find.text('437 students active nearby'), findsOneWidget);
+      expect(find.byTooltip('Expand map'), findsOneWidget);
+
+      // Search "kukatpally" in "Where to?" on Explore -> finds seeded Hyderabad rides
       final searchField = find.byType(TextField).first;
       await tester.enterText(searchField, 'kukatpally');
       await tester.pump();
 
+      await tester.ensureVisible(find.text('Riya Reddy'));
       expect(find.text('Riya Reddy'), findsOneWidget);
-      final sheetScrollable = find.ancestor(
+      final rideListScrollable = find.ancestor(
         of: find.text('Riya Reddy'),
         matching: find.byType(Scrollable),
       );
       await tester.scrollUntilVisible(
         find.text('Rohan Varma'),
         180,
-        scrollable: sheetScrollable,
+        scrollable: rideListScrollable,
       );
       expect(find.text('Rohan Varma'), findsOneWidget);
 
-      await tester.enterText(searchField, '');
+      await tester.enterText(find.byType(TextField).first, '');
       await tester.pump();
 
-      // Activate GPS
-      await tester.tap(find.text('Use GPS'));
+      // Activate GPS via compact header GPS dot
+      await tester.tap(find.byTooltip('Enable GPS location'));
       await _pumpFrames(tester, 6);
-      expect(find.text('GPS On'), findsOneWidget);
+      expect(find.byTooltip('GPS active — tap to update'), findsOneWidget);
       ScaffoldMessenger.of(
         tester.element(find.byType(Scaffold).first),
       ).clearSnackBars();
       await _pumpFrames(tester, 6, const Duration(seconds: 1));
 
-      // Go to Find Ride, choose Bike / Pillion, and run matching
-      await tester.tap(find.text('Find Ride'));
-      await tester.pump();
+      // Open structured ride search from Explore's filter icon (Find Ride tab removed)
+      await tester.tap(find.byTooltip('Filter departure, time & seats'));
+      await _pumpFrames(tester, 8);
 
       await tester.ensureVisible(find.text('Bike / Pillion'));
       await tester.tap(find.text('Bike / Pillion'));
@@ -1068,9 +1086,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 80));
       await tester.pump();
 
-      await tester.tap(find.text('Find Ride'));
+      await tester.tap(find.byTooltip('Filter departure, time & seats'));
+      await tester.pump();
       await tester.pump();
 
+      await tester.drag(
+        find.byType(SingleChildScrollView).last,
+        const Offset(0, -240),
+      );
+      await tester.pump();
       await tester.ensureVisible(find.text('Search Compatible Rides'));
       await tester.tap(find.text('Search Compatible Rides'));
       await tester.pump(const Duration(milliseconds: 100));
@@ -1078,6 +1102,43 @@ void main() {
 
       expect(find.byType(MatchSuccessAnimation), findsOneWidget);
       expect(find.textContaining('Compatible Drivers Found'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'adapts layout cleanly across mobile (390x844) and desktop (1280x800) system sizes',
+    (tester) async {
+      final backend = _InMemorySafarBackend(seedSampleHyderabadRides: true);
+      final locGateway = _FakeHyderabadLocationGateway();
+
+      // 1. Mobile phone viewport (390x844) -> bottom NavigationBar
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        SafarApp(
+          backend: backend,
+          locationGateway: locGateway,
+          splashDuration: const Duration(milliseconds: 20),
+          initiallyAuthenticated: true,
+        ),
+      );
+      await _pumpFrames(tester, 10);
+
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.text('Safar'), findsOneWidget);
+
+      // 2. Desktop / wide viewport (1280x800) -> left NavigationRail + full-width Explore
+      tester.view.physicalSize = const Size(1280, 800);
+      await _pumpFrames(tester, 6);
+
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.text('Safar'), findsOneWidget);
+      expect(find.text('Riya Reddy'), findsOneWidget);
     },
   );
 }

@@ -1,13 +1,14 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../theme/safar_theme.dart';
 
-/// Signature SAFAR emblem with subtle emerald gradient glow.
+/// Minimalist SAFAR emblem using consistent Lucide line iconography.
 class SafarLogoMark extends StatelessWidget {
   final double size;
 
-  const SafarLogoMark({super.key, this.size = 44});
+  const SafarLogoMark({super.key, this.size = 40});
 
   @override
   Widget build(BuildContext context) {
@@ -15,66 +16,53 @@ class SafarLogoMark extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
+        color: SafarColors.emeraldSoft,
         borderRadius: BorderRadius.circular(size * 0.28),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            SafarColors.emeraldBright,
-            SafarColors.emeraldDark,
-          ],
+        border: Border.all(
+          color: SafarColors.emerald.withValues(alpha: 0.45),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: SafarColors.emerald.withValues(alpha: 0.32),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
       ),
       child: Icon(
-        Icons.alt_route_rounded,
-        color: const Color(0xFF032117),
-        size: size * 0.56,
+        LucideIcons.route,
+        color: SafarColors.emerald,
+        size: size * 0.52,
       ),
     );
   }
 }
 
-/// Explicit badge indicating simulated / UI preview data prior to live ride API wiring.
+/// Badge indicating clearly labelled DEMO MODE or preview state.
 class PreviewModeBadge extends StatelessWidget {
   final String label;
   final IconData icon;
 
   const PreviewModeBadge({
     super.key,
-    this.label = 'UI PREVIEW DATA',
-    this.icon = Icons.auto_awesome_outlined,
+    this.label = 'DEMO MODE',
+    this.icon = LucideIcons.sparkles,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: SafarColors.bgElevated.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: SafarColors.amber.withValues(alpha: 0.45),
-        ),
+        color: SafarColors.bgElevated,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: SafarColors.borderSubtle),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: SafarColors.amber),
+          Icon(icon, size: 12, color: SafarColors.textMuted),
           const SizedBox(width: 5),
           Text(
             label,
             style: const TextStyle(
-              color: SafarColors.amber,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
+              color: SafarColors.textMuted,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.3,
             ),
           ),
         ],
@@ -83,40 +71,40 @@ class PreviewModeBadge extends StatelessWidget {
   }
 }
 
-/// Emerald badge indicating live Serverpod + PostgreSQL backend data.
+/// Minimal single-accent badge indicating live Serverpod + PostgreSQL connection.
 class LiveBackendBadge extends StatelessWidget {
   final String label;
   final IconData icon;
 
   const LiveBackendBadge({
     super.key,
-    this.label = 'LIVE SERVERPOD',
-    this.icon = Icons.cloud_done_outlined,
+    this.label = 'LIVE DB',
+    this.icon = LucideIcons.shieldCheck,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: SafarColors.emeraldSoft.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(20),
+        color: SafarColors.emeraldSoft,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: SafarColors.emeraldBright.withValues(alpha: 0.45),
+          color: SafarColors.emerald.withValues(alpha: 0.35),
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: SafarColors.emeraldBright),
+          Icon(icon, size: 12, color: SafarColors.emerald),
           const SizedBox(width: 5),
           Text(
             label,
             style: const TextStyle(
-              color: SafarColors.emeraldBright,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
+              color: SafarColors.emerald,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.3,
             ),
           ),
         ],
@@ -125,7 +113,7 @@ class LiveBackendBadge extends StatelessWidget {
   }
 }
 
-/// Section header with optional trailing action.
+/// Section header using 8px grid and 16px/12px hierarchy.
 class SafarSectionHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -151,8 +139,8 @@ class SafarSectionHeader extends StatelessWidget {
                 title,
                 style: const TextStyle(
                   color: SafarColors.textPrimary,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               if (subtitle != null) ...[
@@ -160,8 +148,8 @@ class SafarSectionHeader extends StatelessWidget {
                 Text(
                   subtitle!,
                   style: const TextStyle(
-                    color: SafarColors.textSecondary,
-                    fontSize: 12.5,
+                    color: SafarColors.textMuted,
+                    fontSize: 12,
                   ),
                 ),
               ],

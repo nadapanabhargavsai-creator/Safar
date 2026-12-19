@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:safar_client/safar_client.dart';
 
 import '../animations/safar_motion.dart';
@@ -67,7 +68,7 @@ class MyRidesScreen extends StatelessWidget {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.refresh_rounded),
+                      : const Icon(LucideIcons.refreshCw, size: 18),
                 ),
                 const Padding(
                   padding: EdgeInsets.only(right: 16),
@@ -90,7 +91,7 @@ class MyRidesScreen extends StatelessWidget {
             ),
             body: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 740),
+                constraints: const BoxConstraints(maxWidth: 1080),
                 child: _buildBody(
                   upcoming: upcoming,
                   pending: pending,
@@ -112,18 +113,9 @@ class MyRidesScreen extends StatelessWidget {
     required List<JourneyRecord> cancelled,
   }) {
     if (appState.isLoadingJourneys && appState.journeys.isEmpty) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 12),
-            Text(
-              'Loading your rides & requests...',
-              style: TextStyle(color: SafarColors.textSecondary),
-            ),
-          ],
-        ),
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: const [SafarRideSkeletonList(count: 2)],
       );
     }
 
@@ -132,7 +124,7 @@ class MyRidesScreen extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         child: Center(
           child: SafarEmptyState(
-            icon: Icons.cloud_off_rounded,
+            icon: LucideIcons.cloudOff,
             title: 'Could not load My Rides',
             message: appState.journeysError!,
             actionLabel: 'Retry',
@@ -151,7 +143,7 @@ class MyRidesScreen extends StatelessWidget {
           emptyMessage:
               'Search for a compatible corridor or offer seats on your next campus trip.',
           emptyActionLabel: 'Find a Ride',
-          onEmptyAction: () => appState.setTabIndex(2),
+          onEmptyAction: () => appState.setTabIndex(0),
         ),
         _JourneyList(
           appState: appState,
@@ -169,7 +161,7 @@ class MyRidesScreen extends StatelessWidget {
           emptyMessage:
               'Your shared rides and petrol split history will appear here.',
           emptyActionLabel: 'Find a Ride',
-          onEmptyAction: () => appState.setTabIndex(2),
+          onEmptyAction: () => appState.setTabIndex(0),
         ),
         _JourneyList(
           appState: appState,
@@ -178,7 +170,7 @@ class MyRidesScreen extends StatelessWidget {
           emptyMessage:
               'Cancelled bookings, cancelled offers, and declined requests appear here.',
           emptyActionLabel: 'Find a Ride',
-          onEmptyAction: () => appState.setTabIndex(2),
+          onEmptyAction: () => appState.setTabIndex(0),
         ),
       ],
     );
@@ -212,7 +204,7 @@ class _JourneyList extends StatelessWidget {
           children: [
             const SizedBox(height: 40),
             SafarEmptyState(
-              icon: Icons.directions_car_outlined,
+              icon: LucideIcons.car,
               title: emptyTitle,
               message: emptyMessage,
               actionLabel: emptyActionLabel,
@@ -223,15 +215,43 @@ class _JourneyList extends StatelessWidget {
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: appState.refreshMyJourneys,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (context, index) =>
-            _JourneyCard(appState: appState, journey: items[index]),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useTwoColumns = constraints.maxWidth >= 820;
+        if (!useTwoColumns) {
+          return RefreshIndicator(
+            onRefresh: appState.refreshMyJourneys,
+            child: ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (context, index) =>
+                  _JourneyCard(appState: appState, journey: items[index]),
+            ),
+          );
+        }
+
+        final cardWidth = (constraints.maxWidth - 48 - 16) / 2;
+        return RefreshIndicator(
+          onRefresh: appState.refreshMyJourneys,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(24),
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: items
+                  .map(
+                    (item) => SizedBox(
+                      width: cardWidth,
+                      child: _JourneyCard(appState: appState, journey: item),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -375,18 +395,18 @@ class _JourneyCardState extends State<_JourneyCard> {
                         runSpacing: 8,
                         children: [
                           MetricPill(
-                            icon: Icons.route_rounded,
+                            icon: LucideIcons.route,
                             label:
                                 '${plan.originalRouteDistanceKm.toStringAsFixed(1)} → ${plan.optimizedRouteDistanceKm.toStringAsFixed(1)} km',
-                            color: SafarColors.emeraldBright,
+                            color: SafarColors.emerald,
                           ),
                           MetricPill(
-                            icon: Icons.add_road_rounded,
+                            icon: LucideIcons.plusCircle,
                             label:
                                 '+${plan.additionalDistanceKm.toStringAsFixed(1)} km detour',
                           ),
                           MetricPill(
-                            icon: Icons.schedule_rounded,
+                            icon: LucideIcons.clock,
                             label: '${plan.estimatedDurationMin} min',
                           ),
                         ],
@@ -520,44 +540,51 @@ class _JourneyCardState extends State<_JourneyCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    statusLabel,
-                    style: TextStyle(
-                      color: statusColor,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                    ),
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          statusLabel,
+                          style: TextStyle(
+                            color: statusColor,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                      MetricPill(
+                        icon: isDriver
+                            ? (ride.vehicle.isBike
+                                  ? LucideIcons.bike
+                                  : LucideIcons.car)
+                            : LucideIcons.user,
+                        label: isDriver ? 'DRIVER OFFER' : 'PASSENGER',
+                      ),
+                      if (isDriver && journey.status == JourneyStatus.upcoming)
+                        MetricPill(
+                          icon: LucideIcons.users,
+                          label: '${ride.availableSeats} open',
+                          color: SafarColors.emerald,
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 8),
-                MetricPill(
-                  icon: isDriver
-                      ? (ride.vehicle.isBike
-                            ? Icons.two_wheeler_rounded
-                            : Icons.directions_car_filled_rounded)
-                      : Icons.airline_seat_recline_normal_rounded,
-                  label: isDriver ? 'DRIVER OFFER' : 'PASSENGER',
-                ),
-                if (isDriver && journey.status == JourneyStatus.upcoming) ...[
-                  const SizedBox(width: 6),
-                  MetricPill(
-                    icon: Icons.event_seat_rounded,
-                    label: '${ride.availableSeats} open',
-                    color: SafarColors.emeraldBright,
-                  ),
-                ],
-                const Spacer(),
                 Text(
                   journey.bookingCode,
                   style: const TextStyle(
@@ -739,9 +766,9 @@ class _JourneyCardState extends State<_JourneyCard> {
                 children: journey.confirmedPassengers
                     .map(
                       (p) => MetricPill(
-                        icon: Icons.verified_user_outlined,
+                        icon: LucideIcons.shieldCheck,
                         label: '${p.name} (${p.college})',
-                        color: SafarColors.emeraldBright,
+                        color: SafarColors.emerald,
                       ),
                     )
                     .toList(),
@@ -749,17 +776,19 @@ class _JourneyCardState extends State<_JourneyCard> {
             ],
 
             const SizedBox(height: 12),
-            Row(
+            Text(
+              '₹${match.estimatedCostContributionInr} split',
+              style: const TextStyle(
+                color: SafarColors.emerald,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
               children: [
-                Text(
-                  '₹${match.estimatedCostContributionInr} split',
-                  style: const TextStyle(
-                    color: SafarColors.emeraldBright,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const Spacer(),
                 TextButton(
                   onPressed: () {
                     Navigator.of(context).push(
@@ -824,7 +853,7 @@ class _JourneyCardState extends State<_JourneyCard> {
                   ),
                 if (!isDriver && journey.isRejected)
                   TextButton(
-                    onPressed: () => widget.appState.setTabIndex(2),
+                    onPressed: () => widget.appState.setTabIndex(0),
                     child: const Text('Search Again'),
                   ),
               ],

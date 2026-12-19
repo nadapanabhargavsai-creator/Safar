@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../animations/animated_ride_button.dart';
 import '../animations/ride_arrival_and_success.dart';
@@ -102,9 +103,9 @@ class RideConfirmationScreen extends StatelessWidget {
               const SizedBox(height: 24),
               AnimatedRideButton(
                 label: 'View in My Rides',
-                icon: Icons.list_alt_rounded,
+                icon: LucideIcons.list,
                 onPressed: () {
-                  appState.setTabIndex(3);
+                  appState.setTabIndex(2);
                   Navigator.of(context).popUntil((route) => route.isFirst);
                 },
               ),
