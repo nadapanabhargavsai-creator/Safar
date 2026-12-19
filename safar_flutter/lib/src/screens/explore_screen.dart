@@ -10,6 +10,7 @@ import '../services/safar_backend_client.dart';
 import '../state/safar_app_state.dart';
 import '../theme/safar_theme.dart';
 import '../widgets/route_map_canvas.dart';
+import '../widgets/safar_brand.dart';
 import '../widgets/safar_cards.dart';
 import 'find_ride_screen.dart';
 import 'ride_confirmation_screen.dart';
@@ -295,6 +296,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Widget _buildHeader(CampusStop? gpsStop) {
     return Row(
       children: [
+        const SafarLogoMark(size: 32),
+        const SizedBox(width: 10),
         const Text(
           'Safar',
           style: TextStyle(

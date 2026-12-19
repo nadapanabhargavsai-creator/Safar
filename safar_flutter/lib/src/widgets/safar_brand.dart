@@ -4,7 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../theme/safar_theme.dart';
 
-/// Minimalist SAFAR emblem using consistent Lucide line iconography.
+/// Signature SAFAR emblem displaying the custom brand logo asset.
 class SafarLogoMark extends StatelessWidget {
   final double size;
 
@@ -15,17 +15,22 @@ class SafarLogoMark extends StatelessWidget {
     return Container(
       width: size,
       height: size,
+      padding: EdgeInsets.all(size * 0.08),
       decoration: BoxDecoration(
-        color: SafarColors.emeraldSoft,
-        borderRadius: BorderRadius.circular(size * 0.28),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(size * 0.26),
         border: Border.all(
-          color: SafarColors.emerald.withValues(alpha: 0.45),
+          color: SafarColors.borderSubtle,
+          width: 1,
         ),
       ),
-      child: Icon(
-        LucideIcons.route,
-        color: SafarColors.emerald,
-        size: size * 0.52,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.16),
+        child: Image.asset(
+          'assets/images/safar_logo.jpg',
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
       ),
     );
   }
