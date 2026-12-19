@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -238,8 +240,33 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
 
     return filteredOffers.map((offer) {
+      var effectivePickup = offer.pickup;
+      if (referenceStop != null) {
+        final corridorPoints = <CampusStop>[
+          offer.pickup,
+          ...offer.waypoints,
+        ];
+        final nearestDistKm = corridorPoints
+            .map(
+              (s) => SafarLocationService.haversineKm(
+                referenceStop.latitude,
+                referenceStop.longitude,
+                s.latitude,
+                s.longitude,
+              ),
+            )
+            .reduce(math.min);
+        // Only override pickup with GPS/search location when it sits tightly
+        // within the driver's corridor detour budget; otherwise keep the
+        // driver's hub pickup so quick Request from Explore succeeds.
+        final maxCorridorOffsetKm = math.min(offer.maxDetourKm * 0.65, 1.5);
+        if (nearestDistKm <= maxCorridorOffsetKm) {
+          effectivePickup = referenceStop;
+        }
+      }
+
       final query = RideSearchQuery(
-        pickup: referenceStop ?? offer.pickup,
+        pickup: effectivePickup,
         destination: offer.destination,
         preferredDeparture: offer.departureTime,
         flexibilityMinutes: offer.flexibilityMinutes,

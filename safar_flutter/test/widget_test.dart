@@ -805,12 +805,20 @@ class _InMemorySafarBackend implements SafarBackendGateway {
 }
 
 class _FakeHyderabadLocationGateway implements SafarLocationGateway {
+  final double latitude;
+  final double longitude;
+
+  const _FakeHyderabadLocationGateway({
+    this.latitude = 17.4920,
+    this.longitude = 78.3950,
+  });
+
   @override
   Future<SafarLocationResult> fetchCurrentLocation() async {
-    return const SafarLocationResult(
+    return SafarLocationResult(
       granted: true,
-      latitude: 17.4920,
-      longitude: 78.3950,
+      latitude: latitude,
+      longitude: longitude,
       accuracyMeters: 12,
       message: 'Live GPS location active',
     );
@@ -1139,6 +1147,36 @@ void main() {
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text('Safar'), findsOneWidget);
       expect(find.text('Riya Reddy'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'keeps driver hub pickup on Explore cards when user GPS is >14 km off-corridor',
+    (tester) async {
+      final backend = _InMemorySafarBackend(seedSampleHyderabadRides: true);
+      // Simulate user browser GPS ~15 km north (Kandlakoya / Medchal ORR).
+      const farNorthGps = _FakeHyderabadLocationGateway(
+        latitude: 17.610,
+        longitude: 78.485,
+      );
+
+      await tester.pumpWidget(
+        SafarApp(
+          backend: backend,
+          locationGateway: farNorthGps,
+          splashDuration: const Duration(milliseconds: 20),
+          initiallyAuthenticated: true,
+        ),
+      );
+      await _pumpFrames(tester, 12);
+
+      expect(find.text('Kukatpally (KPHB)'), findsWidgets);
+      expect(find.text('My Current Location'), findsNothing);
+
+      await tester.tap(find.text('Request').first);
+      await _pumpFrames(tester, 12);
+
+      expect(find.text('Request Sent'), findsOneWidget);
     },
   );
 }

@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../animations/safar_motion.dart';
 import '../models/safar_models.dart';
+import '../services/location_service.dart';
 import '../theme/safar_theme.dart';
 
 /// Clean, low-contrast dark Hyderabad street map (~200px default height) with:
@@ -107,13 +108,38 @@ class _SafarRouteMapCanvasState extends State<SafarRouteMapCanvas>
     super.didUpdateWidget(oldWidget);
     if (!_mapReady) return;
 
+    final routeChanged =
+        widget.primaryOrigin?.id != oldWidget.primaryOrigin?.id ||
+        widget.primaryDestination?.id != oldWidget.primaryDestination?.id;
+    if (routeChanged &&
+        widget.primaryOrigin != null &&
+        widget.primaryDestination != null) {
+      _moveCamera(_routeMidpoint(), _routeZoom());
+      return;
+    }
+
     final newGps = widget.userGpsStop;
     final oldGps = oldWidget.userGpsStop;
     if (newGps != null &&
         (oldGps == null ||
             newGps.latitude != oldGps.latitude ||
             newGps.longitude != oldGps.longitude)) {
-      _moveCamera(LatLng(newGps.latitude, newGps.longitude), 13.0);
+      if (widget.primaryOrigin == null || widget.primaryDestination == null) {
+        _moveCamera(LatLng(newGps.latitude, newGps.longitude), 13.0);
+        return;
+      }
+      final mid = _routeMidpoint();
+      final distKm = SafarLocationService.haversineKm(
+        newGps.latitude,
+        newGps.longitude,
+        mid.latitude,
+        mid.longitude,
+      );
+      // Only auto-pan onto GPS when already near the active route corridor;
+      // otherwise keep the route line visible (user can still tap Locate).
+      if (distKm <= 6.0) {
+        _moveCamera(LatLng(newGps.latitude, newGps.longitude), 12.6);
+      }
       return;
     }
 
@@ -136,30 +162,49 @@ class _SafarRouteMapCanvasState extends State<SafarRouteMapCanvas>
     }
   }
 
+  LatLng _routeMidpoint() {
+    final a = widget.primaryOrigin!;
+    final b = widget.primaryDestination!;
+    return LatLng(
+      (a.latitude + b.latitude) / 2,
+      (a.longitude + b.longitude) / 2,
+    );
+  }
+
+  double _routeZoom() {
+    final a = widget.primaryOrigin;
+    final b = widget.primaryDestination;
+    if (a == null || b == null) return 11.8;
+    final spanKm = SafarLocationService.haversineKm(
+      a.latitude,
+      a.longitude,
+      b.latitude,
+      b.longitude,
+    );
+    if (spanKm <= 4.0) return 13.0;
+    if (spanKm <= 9.0) return 12.2;
+    if (spanKm <= 16.0) return 11.5;
+    return 11.0;
+  }
+
   LatLng _initialCenter() {
+    if (widget.primaryOrigin != null && widget.primaryDestination != null) {
+      return _routeMidpoint();
+    }
     if (widget.userGpsStop != null) {
       return LatLng(
         widget.userGpsStop!.latitude,
         widget.userGpsStop!.longitude,
       );
     }
-    if (widget.primaryOrigin != null && widget.primaryDestination != null) {
-      return LatLng(
-        (widget.primaryOrigin!.latitude + widget.primaryDestination!.latitude) /
-            2,
-        (widget.primaryOrigin!.longitude +
-                widget.primaryDestination!.longitude) /
-            2,
-      );
-    }
     return _hyderabadCenter;
   }
 
   double _initialZoom() {
-    if (widget.userGpsStop != null) return 12.6;
     if (widget.primaryOrigin != null && widget.primaryDestination != null) {
-      return 12.0;
+      return _routeZoom();
     }
+    if (widget.userGpsStop != null) return 12.6;
     return 11.4;
   }
 

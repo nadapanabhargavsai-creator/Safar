@@ -40,10 +40,12 @@ void run(List<String> args) async {
   // Checks if the flutter web app has been built and serves it if it has.
   final appDir = Directory(Uri(path: 'web/app').toFilePath());
   if (appDir.existsSync()) {
-    // Serve the flutter web app under /.
+    // Serve the flutter web app under / with no-store so browsers always
+    // receive fresh assets and logos after rebuilds.
     pod.webServer.addRoute(
       FlutterRoute(
         appDir,
+        cacheControlFactory: StaticRoute.noStore(),
         // If building the Flutter app with WASM, set the below parameter to
         // true and add the --wasm flag to the flutter build command.
         enableWasmHeaders: false,
