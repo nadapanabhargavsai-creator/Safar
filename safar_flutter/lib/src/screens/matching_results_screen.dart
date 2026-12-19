@@ -77,7 +77,7 @@ class _MatchingResultsScreenState extends State<MatchingResultsScreen> {
             actions: const [
               Padding(
                 padding: EdgeInsets.only(right: 16),
-                child: Center(child: PreviewModeBadge(label: 'UI PREVIEW')),
+                child: Center(child: LiveBackendBadge(label: 'LIVE ENGINE')),
               ),
             ],
           ),
@@ -119,8 +119,16 @@ class _MatchingResultsScreenState extends State<MatchingResultsScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (_scanning)
+                  if (_scanning || widget.appState.isSearchingMatches)
                     const RideSearchingAnimation()
+                  else if (widget.appState.searchError != null)
+                    SafarEmptyState(
+                      icon: Icons.cloud_off_rounded,
+                      title: 'Could not complete ride match',
+                      message: widget.appState.searchError!,
+                      actionLabel: 'Retry Match',
+                      onAction: widget.appState.retryLastSearch,
+                    )
                   else if (results.isEmpty)
                     SafarEmptyState(
                       icon: Icons.search_off_rounded,

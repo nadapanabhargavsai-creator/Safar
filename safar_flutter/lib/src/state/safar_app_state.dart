@@ -1,59 +1,86 @@
-import 'dart:math' as math;
-
-// ignore: deprecated_member_use
 import 'package:flutter/foundation.dart';
+import 'package:safar_client/safar_client.dart';
 
 import '../data/preview_data.dart';
 import '../models/safar_models.dart';
 import '../services/location_service.dart';
 import '../services/safar_backend_client.dart';
+import '../services/safar_backend_mapper.dart';
 
-/// Central UI state coordinator for the SAFAR frontend.
-///
-/// Supports live device/browser GPS location via [SafarLocationGateway],
-/// both Car and Bike/Two-Wheeler rides, and live Serverpod health checks.
+/// Central application state backed by live Serverpod PostgreSQL endpoints.
 class SafarAppState extends ChangeNotifier {
   final SafarBackendGateway backend;
   final SafarLocationGateway locationGateway;
 
   bool _isAuthenticated;
+  bool _isDemoMode = false;
   int _currentTabIndex = 0;
 
-  StudentProfile _profile;
-  List<RideOfferPreview> _offers;
-  List<JourneyRecord> _journeys;
+  User? _backendUser;
+  List<Vehicle> _backendVehicles = const [];
+  StudentProfile _profile = SafarPreviewData.defaultProfile();
+
+  List<RideOfferPreview> _offers = const [];
+  bool _isLoadingOffers = false;
+  String? _offersError;
+
+  List<JourneyRecord> _driverJourneys = const [];
+  List<JourneyRecord> _passengerJourneys = const [];
+  bool _isLoadingJourneys = false;
+  String? _journeysError;
 
   CampusStop? _currentLocationStop;
   bool _isLocating = false;
   String? _locationMessage;
 
   RideSearchQuery? _lastSearchQuery;
+  PassengerRequest? _activePassengerRequest;
   List<RideMatchPreview> _searchResults = const [];
+  bool _isSearchingMatches = false;
+  String? _searchError;
 
   SafarAppState({
     required this.backend,
     this.locationGateway = const SafarLocationService(),
     bool initiallyAuthenticated = false,
-  }) : _isAuthenticated = initiallyAuthenticated,
-       _profile = SafarPreviewData.defaultProfile(),
-       _offers = SafarPreviewData.initialRideOffers(),
-       _journeys = const [] {
-    _journeys = SafarPreviewData.initialJourneys(_offers);
+  }) : _isAuthenticated = initiallyAuthenticated {
+    if (initiallyAuthenticated) {
+      Future.microtask(refreshAllData);
+    }
   }
 
   bool get isAuthenticated => _isAuthenticated;
+  bool get isDemoMode => _isDemoMode;
   int get currentTabIndex => _currentTabIndex;
+  int? get currentUserId => _backendUser?.id;
+  User? get backendUser => _backendUser;
+  List<Vehicle> get backendVehicles => List.unmodifiable(_backendVehicles);
   StudentProfile get profile => _profile;
+
   List<RideOfferPreview> get offers => List.unmodifiable(_offers);
-  List<JourneyRecord> get journeys => List.unmodifiable(_journeys);
+  bool get isLoadingOffers => _isLoadingOffers;
+  String? get offersError => _offersError;
+
+  List<JourneyRecord> get journeys {
+    final merged = <JourneyRecord>[..._driverJourneys, ..._passengerJourneys];
+    merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return List.unmodifiable(merged);
+  }
+
+  bool get isLoadingJourneys => _isLoadingJourneys;
+  String? get journeysError => _journeysError;
+
   RideSearchQuery? get lastSearchQuery => _lastSearchQuery;
+  PassengerRequest? get activePassengerRequest => _activePassengerRequest;
   List<RideMatchPreview> get searchResults => List.unmodifiable(_searchResults);
+  bool get isSearchingMatches => _isSearchingMatches;
+  String? get searchError => _searchError;
 
   CampusStop? get currentLocationStop => _currentLocationStop;
   bool get isLocating => _isLocating;
   String? get locationMessage => _locationMessage;
 
-  /// All campus hubs plus the user's live GPS location stop when acquired.
+  /// All curated Hyderabad hubs plus the user's live GPS location when acquired.
   List<CampusStop> get availableStops => [
     ?_currentLocationStop,
     ...SafarPreviewData.stops,
@@ -91,13 +118,13 @@ class SafarAppState extends ChangeNotifier {
     return result;
   }
 
-  /// Sets a chosen Hyderabad locality (e.g. Kukatpally) as the user's current
-  /// location when GPS is unavailable or overridden by the user.
+  /// Pins a chosen Hyderabad locality as the user's manual current location.
   void setManualCurrentLocation(CampusStop stop) {
     _currentLocationStop = CampusStop(
       id: 'gps_current_location',
       name: 'My Current Location (${stop.name})',
-      area: '${stop.name} (${stop.latitude.toStringAsFixed(4)}, ${stop.longitude.toStringAsFixed(4)})',
+      area:
+          '${stop.name} (${stop.latitude.toStringAsFixed(4)}, ${stop.longitude.toStringAsFixed(4)})',
       mapX: stop.mapX,
       mapY: stop.mapY,
       latitude: stop.latitude,
@@ -108,36 +135,291 @@ class SafarAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Signs into UI preview session with provided student credentials.
-  void signInPreview({
+  /// Authenticates an existing student via `UserEndpoint.loginUser`.
+  Future<void> loginWithBackend({
     required String email,
-    String? fullName,
-    String? collegeName,
-  }) {
-    final derivedName = (fullName != null && fullName.trim().isNotEmpty)
-        ? fullName.trim()
-        : _deriveNameFromEmail(email);
+    required String password,
+  }) async {
+    final session = await backend.loginUser(
+      email: email.trim(),
+      password: password,
+    );
+    await _hydrateAuthenticatedSession(session);
+  }
 
-    _profile = _profile.copyWith(
-      fullName: derivedName,
-      collegeEmail: email.trim(),
-      collegeName: (collegeName != null && collegeName.trim().isNotEmpty)
-          ? collegeName.trim()
-          : _profile.collegeName,
+  /// Registers a new student via `UserEndpoint.registerUser`.
+  Future<void> registerWithBackend({
+    required String name,
+    required String email,
+    required String college,
+    required String password,
+  }) async {
+    final session = await backend.registerUser(
+      name: name.trim(),
+      email: email.trim(),
+      college: college.trim(),
+      password: password,
+    );
+    _isDemoMode = false;
+    await _hydrateAuthenticatedSession(session);
+  }
+
+  /// Idempotently seeds Hyderabad DEMO MODE rides in PostgreSQL and signs into
+  /// the demo student account.
+  Future<void> enterDemoMode() async {
+    final session = await backend.enterHyderabadDemoMode();
+    _isDemoMode = true;
+    await _hydrateAuthenticatedSession(session);
+  }
+
+  /// Idempotently seeds Hyderabad DEMO MODE rides into PostgreSQL while
+  /// keeping the current user logged in.
+  Future<int> seedHyderabadDemoRides() async {
+    final count = await backend.seedHyderabadRides();
+    _isDemoMode = true;
+    await refreshAvailableRides();
+    await refreshMyJourneys();
+    return count;
+  }
+
+  Future<void> _hydrateAuthenticatedSession(AuthSessionResult session) async {
+    _backendUser = session.user;
+    _profile = SafarBackendMapper.mapUserProfile(
+      session.user,
+      previous: _profile,
     );
     _isAuthenticated = true;
     _currentTabIndex = 0;
+    _searchResults = const [];
+    _activePassengerRequest = null;
+    _lastSearchQuery = null;
+    _searchError = null;
     notifyListeners();
+
+    await refreshAllData();
   }
 
-  void signOut() {
+  /// Logs out from Serverpod and clears user-scoped session data.
+  Future<void> signOut() async {
+    try {
+      await backend.logoutUser();
+    } catch (_) {
+      backend.setAuthToken(null);
+    }
     _isAuthenticated = false;
+    _isDemoMode = false;
     _currentTabIndex = 0;
+    _backendUser = null;
+    _backendVehicles = const [];
+    _offers = const [];
+    _driverJourneys = const [];
+    _passengerJourneys = const [];
+    _activePassengerRequest = null;
+    _lastSearchQuery = null;
+    _searchResults = const [];
+    _searchError = null;
+    _offersError = null;
+    _journeysError = null;
     notifyListeners();
   }
 
-  /// Publishes a new Car or Bike ride offer into UI preview state and My Rides.
-  RideOfferPreview publishRideOffer({
+  /// Refreshes profile, vehicles, Explore rides, driver rides, and passenger
+  /// journeys from Serverpod PostgreSQL.
+  Future<void> refreshAllData() async {
+    await Future.wait([
+      refreshProfileAndVehicles(),
+      refreshAvailableRides(),
+      refreshMyJourneys(),
+    ]);
+  }
+
+  Future<void> refreshProfileAndVehicles() async {
+    try {
+      final user = await backend.getUserProfile();
+      final vehicles = await backend.getUserVehicles();
+      _backendUser = user;
+      _backendVehicles = vehicles;
+      _syncProfileStats(vehicles.isNotEmpty ? vehicles.first : null);
+      notifyListeners();
+    } catch (e) {
+      if (_backendUser == null) {
+        _offersError ??= e.toString();
+      }
+    }
+  }
+
+  void _syncProfileStats(Vehicle? primaryVehicle) {
+    final user = _backendUser;
+    if (user == null) return;
+
+    final completedCount = journeys
+        .where((j) => j.status == JourneyStatus.completed)
+        .length;
+    final totalSaved = journeys
+        .where((j) => j.status == JourneyStatus.completed)
+        .fold<double>(
+          0,
+          (sum, j) => sum + j.match.estimatedCostContributionInr,
+        );
+    final co2 = journeys
+        .where((j) => j.status == JourneyStatus.completed)
+        .fold<double>(0, (sum, j) => sum + j.match.co2SavedKg);
+
+    _profile = SafarBackendMapper.mapUserProfile(
+      user,
+      primaryVehicle: primaryVehicle,
+      previous: _profile.copyWith(
+        // keep preference switches
+      ),
+      completedTripsOverride: completedCount,
+    );
+    if (totalSaved > 0 || co2 > 0) {
+      _profile = StudentProfile(
+        id: _profile.id,
+        fullName: _profile.fullName,
+        collegeEmail: _profile.collegeEmail,
+        collegeName: _profile.collegeName,
+        departmentYear: _profile.departmentYear,
+        rating: _profile.rating,
+        completedTrips: completedCount,
+        totalPetrolSavedInr: totalSaved,
+        co2SavedKg: co2,
+        verifiedStudent: _profile.verifiedStudent,
+        acPreferred: _profile.acPreferred,
+        musicFriendly: _profile.musicFriendly,
+        quietRide: _profile.quietRide,
+        campusOnly: _profile.campusOnly,
+        vehicle: _profile.vehicle,
+      );
+    }
+  }
+
+  /// Loads active rides from `RideEndpoint.getAvailableRideCards`.
+  Future<void> refreshAvailableRides() async {
+    _isLoadingOffers = true;
+    _offersError = null;
+    notifyListeners();
+
+    try {
+      final details = await backend.getAvailableRideCards();
+      _offers = details
+          .map(
+            (d) => SafarBackendMapper.mapRideOffer(
+              ride: d.ride,
+              driver: d.driver,
+              vehicle: d.vehicle,
+              stops: d.stops,
+              knownStops: availableStops,
+            ),
+          )
+          .toList();
+      _offersError = null;
+    } catch (e) {
+      _offersError = e.toString();
+    } finally {
+      _isLoadingOffers = false;
+      notifyListeners();
+    }
+  }
+
+  /// Loads both Driver offers/requests and Passenger journeys from PostgreSQL.
+  Future<void> refreshMyJourneys() async {
+    _isLoadingJourneys = true;
+    _journeysError = null;
+    notifyListeners();
+
+    try {
+      final driverSummariesFuture = backend.getMyDriverRides();
+      final passengerViewsFuture = backend.getMyPassengerJourneys();
+      final results = await Future.wait<Object>([
+        driverSummariesFuture,
+        passengerViewsFuture,
+      ]);
+
+      final driverSummaries = results[0] as List<DriverRideSummary>;
+      final passengerViews = results[1] as List<PassengerJourneyView>;
+
+      final user = _backendUser ??
+          User(
+            name: _profile.fullName,
+            email: _profile.collegeEmail,
+            college: _profile.collegeName,
+            verificationStatus: _profile.verifiedStudent
+                ? VerificationStatus.verified
+                : VerificationStatus.pending,
+            rating: _profile.rating,
+            createdAt: DateTime.now().toUtc(),
+          );
+
+      _driverJourneys = driverSummaries
+          .map(
+            (s) => SafarBackendMapper.mapDriverSummary(
+              s,
+              driver: user,
+              knownStops: availableStops,
+            ),
+          )
+          .toList();
+
+      _passengerJourneys = passengerViews
+          .map(
+            (v) => SafarBackendMapper.mapPassengerJourney(
+              v,
+              knownStops: availableStops,
+            ),
+          )
+          .toList();
+
+      _syncProfileStats(
+        _backendVehicles.isNotEmpty ? _backendVehicles.first : null,
+      );
+      _journeysError = null;
+    } catch (e) {
+      _journeysError = e.toString();
+    } finally {
+      _isLoadingJourneys = false;
+      notifyListeners();
+    }
+  }
+
+  /// Adds or updates a vehicle in Serverpod PostgreSQL via `VehicleEndpoint`.
+  Future<Vehicle> saveVehicle({
+    int? existingVehicleId,
+    required VehicleCategory category,
+    required String model,
+    required String registrationNumber,
+    required int totalSeats,
+  }) async {
+    final vehicleType = category == VehicleCategory.bike ? 'Bike' : 'Car';
+    final effectiveSeats = category == VehicleCategory.bike ? 2 : totalSeats;
+    final cleanReg = registrationNumber.trim().toUpperCase();
+
+    final Vehicle saved;
+    if (existingVehicleId != null) {
+      saved = await backend.updateVehicle(
+        existingVehicleId,
+        vehicleType: vehicleType,
+        vehicleModel: model.trim(),
+        registrationNumber: cleanReg,
+        totalSeats: effectiveSeats,
+      );
+    } else {
+      saved = await backend.addVehicle(
+        vehicleType: vehicleType,
+        vehicleModel: model.trim(),
+        registrationNumber: cleanReg,
+        totalSeats: effectiveSeats,
+      );
+    }
+
+    _backendVehicles = await backend.getUserVehicles();
+    _syncProfileStats(saved);
+    notifyListeners();
+    return saved;
+  }
+
+  /// Publishes a Car or Bike ride in Serverpod, ensuring the vehicle exists in DB.
+  Future<RideOfferPreview> publishRideOfferBackend({
     required CampusStop pickup,
     required CampusStop destination,
     required DateTime departureTime,
@@ -145,170 +427,306 @@ class SafarAppState extends ChangeNotifier {
     required int seats,
     required VehicleInfo vehicle,
     required double maxDetourKm,
-  }) {
-    final effectiveSeats = vehicle.isBike ? 1 : seats.clamp(1, 4);
-    final rawDist = SafarLocationService.haversineKm(
-      pickup.latitude,
-      pickup.longitude,
-      destination.latitude,
-      destination.longitude,
-    );
-    final distanceKm = double.parse(
-      math.max(2.5, rawDist * 1.28).toStringAsFixed(1),
-    );
-    final durationMin = math.max(
-      8,
-      (distanceKm * (vehicle.isBike ? 1.7 : 2.1)).round(),
-    );
-    final fuelRate = vehicle.isBike ? 4.0 : 12.0;
-    final totalFuelInr = math.max(
-      vehicle.isBike ? 20 : 60,
-      (distanceKm * fuelRate).round(),
-    );
-    final perSeatInr = math.max(
-      vehicle.isBike ? 15 : 25,
-      (totalFuelInr / (effectiveSeats + 1)).round(),
-    );
+  }) async {
+    final cleanReg = vehicle.plateNumber.trim().toUpperCase();
+    final vehicleType = vehicle.isBike ? 'Bike' : 'Car';
+    final totalSeats = vehicle.isBike ? 2 : (seats + 1).clamp(2, 8);
+    final availableSeats = vehicle.isBike ? 1 : seats.clamp(1, 6);
 
-    final waypoints = SafarPreviewData.stops
-        .where((s) => s.id != pickup.id && s.id != destination.id)
-        .take(2)
-        .toList();
-
-    final newOffer = RideOfferPreview(
-      id: 'ride_offer_${DateTime.now().millisecondsSinceEpoch}',
-      driverName: _profile.fullName,
-      driverCollege: _profile.collegeName,
-      driverRating: _profile.rating,
-      driverTrips: _profile.completedTrips,
-      verifiedVehicle: true,
-      vehicle: vehicle,
-      pickup: pickup,
-      destination: destination,
-      waypoints: waypoints,
-      departureTime: departureTime,
-      flexibilityMinutes: flexibilityMinutes,
-      totalSeats: effectiveSeats,
-      availableSeats: effectiveSeats,
-      maxDetourKm: maxDetourKm,
-      routeDistanceKm: distanceKm,
-      estimatedDurationMin: durationMin,
-      estimatedTotalFuelInr: totalFuelInr,
-      perSeatContributionInr: perSeatInr,
-      tags: [
-        'Your Offer',
-        if (vehicle.isBike) 'Bike · Pillion' else 'Car',
-        if (vehicle.isBike && vehicle.helmetProvided) 'Helmet Provided',
-      ],
-    );
-
-    _offers = [newOffer, ..._offers];
-
-    final match = SafarPreviewData.buildMatch(
-      ride: newOffer,
-      query: RideSearchQuery(
-        pickup: pickup,
-        destination: destination,
-        preferredDeparture: departureTime,
-        flexibilityMinutes: flexibilityMinutes,
-        passengers: 1,
-      ),
-    );
-
-    _journeys = [
-      JourneyRecord(
-        id: 'journey_driver_${DateTime.now().millisecondsSinceEpoch}',
-        bookingCode:
-            'SFR-${(1000 + math.Random().nextInt(8999)).toString()}',
-        role: JourneyRole.driver,
-        status: JourneyStatus.upcoming,
-        match: match,
-        createdAt: DateTime.now(),
-      ),
-      ..._journeys,
-    ];
-
-    notifyListeners();
-    return newOffer;
-  }
-
-  /// Runs preview matching across current offers, filtering by vehicle type &
-  /// seat capacity and ranking by GPS/corridor compatibility.
-  List<RideMatchPreview> searchMatchingRides(RideSearchQuery query) {
-    _lastSearchQuery = query;
-
-    final matches = _offers
-        .where((offer) {
-          if (offer.availableSeats < query.passengers) return false;
-          if (query.vehicleFilter != null &&
-              offer.vehicle.category != query.vehicleFilter) {
-            return false;
-          }
-          return true;
-        })
-        .map(
-          (offer) => SafarPreviewData.buildMatch(ride: offer, query: query),
-        )
-        .toList()
-      ..sort(
-        (a, b) => b.compatibilityScore.compareTo(a.compatibilityScore),
-      );
-
-    _searchResults = matches;
-    notifyListeners();
-    return matches;
-  }
-
-  /// Books seats on a matched ride (updates seat inventory & adds to My Rides).
-  JourneyRecord bookMatchedRide(RideMatchPreview match) {
-    final offerIndex = _offers.indexWhere((o) => o.id == match.ride.id);
-    if (offerIndex != -1) {
-      final current = _offers[offerIndex];
-      final updatedSeats = math.max(
-        0,
-        current.availableSeats - match.passengerCount,
-      );
-      _offers = [
-        ..._offers.sublist(0, offerIndex),
-        current.copyWith(availableSeats: updatedSeats),
-        ..._offers.sublist(offerIndex + 1),
-      ];
+    if (_backendVehicles.isEmpty) {
+      _backendVehicles = await backend.getUserVehicles();
     }
 
-    final record = JourneyRecord(
-      id: 'journey_${DateTime.now().millisecondsSinceEpoch}',
-      bookingCode: 'SFR-${(1000 + math.Random().nextInt(8999)).toString()}',
-      role: JourneyRole.passenger,
-      status: JourneyStatus.upcoming,
-      match: match,
-      createdAt: DateTime.now(),
+    Vehicle? matchedVehicle;
+    for (final v in _backendVehicles) {
+      if (v.id == vehicle.backendVehicleId ||
+          v.registrationNumber.toUpperCase() == cleanReg) {
+        matchedVehicle = v;
+        break;
+      }
+    }
+
+    if (matchedVehicle == null) {
+      matchedVehicle = await backend.addVehicle(
+        vehicleType: vehicleType,
+        vehicleModel: vehicle.model.trim(),
+        registrationNumber: cleanReg,
+        totalSeats: totalSeats,
+      );
+    } else if (matchedVehicle.vehicleModel != vehicle.model.trim() ||
+        SafarBackendMapper.isTwoWheelerType(matchedVehicle.vehicleType) !=
+            vehicle.isBike ||
+        matchedVehicle.totalSeats < availableSeats) {
+      matchedVehicle = await backend.updateVehicle(
+        matchedVehicle.id!,
+        vehicleType: vehicleType,
+        vehicleModel: vehicle.model.trim(),
+        registrationNumber: cleanReg,
+        totalSeats: totalSeats,
+      );
+    }
+
+    final createdRide = await backend.createRide(
+      vehicleId: matchedVehicle.id!,
+      pickupLocation: pickup.name,
+      destination: destination.name,
+      departureTime: departureTime,
+      flexibleMinutes: flexibilityMinutes,
+      availableSeats: availableSeats,
+      maximumDetourKm: maxDetourKm,
+      pickupLat: pickup.latitude,
+      pickupLng: pickup.longitude,
+      destinationLat: destination.latitude,
+      destinationLng: destination.longitude,
     );
 
-    _journeys = [record, ..._journeys];
-    notifyListeners();
-    return record;
+    await refreshAllData();
+
+    final driver = _backendUser ??
+        User(
+          name: _profile.fullName,
+          email: _profile.collegeEmail,
+          college: _profile.collegeName,
+          verificationStatus: _profile.verifiedStudent
+              ? VerificationStatus.verified
+              : VerificationStatus.pending,
+          rating: _profile.rating,
+          createdAt: DateTime.now().toUtc(),
+        );
+
+    return SafarBackendMapper.mapRideOffer(
+      ride: createdRide,
+      driver: driver,
+      vehicle: matchedVehicle,
+      knownStops: availableStops,
+    );
   }
 
-  void updateJourneyStatus(String journeyId, JourneyStatus newStatus) {
-    _journeys = _journeys
-        .map((j) => j.id == journeyId ? j.copyWith(status: newStatus) : j)
-        .toList();
+  /// Creates a real [PassengerRequest] and fetches ranked matches via
+  /// `MatchingEndpoint.findMatches`.
+  Future<List<RideMatchPreview>> searchMatchingRidesBackend(
+    RideSearchQuery query,
+  ) async {
+    _lastSearchQuery = query;
+    _isSearchingMatches = true;
+    _searchError = null;
+    _searchResults = const [];
     notifyListeners();
+
+    try {
+      final effectiveCount =
+          query.vehicleFilter == VehicleCategory.bike ? 1 : query.passengers;
+      final req = await backend.createPassengerRequest(
+        pickupLocation: query.pickup.name,
+        destination: query.destination.name,
+        departureTime: query.preferredDeparture,
+        flexibleMinutes: query.flexibilityMinutes,
+        passengerCount: effectiveCount,
+        pickupLat: query.pickup.latitude,
+        pickupLng: query.pickup.longitude,
+        destinationLat: query.destination.latitude,
+        destinationLng: query.destination.longitude,
+      );
+      _activePassengerRequest = req;
+
+      final candidates = await backend.findMatches(req.id!);
+      var mapped = candidates
+          .map(
+            (c) => SafarBackendMapper.mapMatchCandidate(
+              candidate: c,
+              query: query,
+              passengerRequestId: req.id!,
+              knownStops: availableStops,
+            ),
+          )
+          .toList();
+
+      if (query.vehicleFilter != null) {
+        mapped = mapped
+            .where((m) => m.ride.vehicle.category == query.vehicleFilter)
+            .toList();
+      }
+
+      _searchResults = mapped;
+      _searchError = null;
+      await refreshMyJourneys();
+      return mapped;
+    } catch (e) {
+      _searchError = e.toString();
+      rethrow;
+    } finally {
+      _isSearchingMatches = false;
+      notifyListeners();
+    }
   }
 
-  void updateProfile(StudentProfile updated) {
-    _profile = updated;
-    notifyListeners();
+  /// Retries matching for the latest query without duplicating if possible.
+  Future<List<RideMatchPreview>> retryLastSearch() async {
+    final q = _lastSearchQuery;
+    if (q == null) return const [];
+    return searchMatchingRidesBackend(q);
   }
 
-  String _deriveNameFromEmail(String email) {
-    final local = email.split('@').first.trim();
-    if (local.isEmpty) return 'Student Rider';
-    final parts = local
-        .split(RegExp(r'[._-]+'))
-        .where((p) => p.isNotEmpty)
-        .map((p) => p[0].toUpperCase() + p.substring(1).toLowerCase())
-        .toList();
-    return parts.isEmpty ? 'Student Rider' : parts.join(' ');
+  /// Returns true if the signed-in passenger already has a pending or
+  /// confirmed request on [backendRideId].
+  bool hasActiveJoinForRide(int? backendRideId) {
+    if (backendRideId == null) return false;
+    return _passengerJourneys.any(
+      (j) =>
+          j.backendRideId == backendRideId &&
+          !j.isRejected &&
+          (j.status == JourneyStatus.pending ||
+              j.status == JourneyStatus.upcoming),
+    );
+  }
+
+  /// Sends a join request to a driver via `RideMatchEndpoint.requestToJoin`.
+  /// Creates a [PassengerRequest] automatically if invoked from Explore.
+  Future<JourneyRecord> requestToJoinBackend(RideMatchPreview match) async {
+    final rideId = match.ride.backendRideId;
+    if (rideId == null) {
+      throw const SafarApiException(
+        'Cannot request a ride without a valid server ride ID.',
+      );
+    }
+
+    if (match.ride.backendDriverId != null &&
+        match.ride.backendDriverId == currentUserId) {
+      throw const SafarApiException(
+        'Drivers cannot request to join their own ride.',
+      );
+    }
+
+    if (hasActiveJoinForRide(rideId)) {
+      throw const SafarApiException(
+        'You already have an active join request or confirmed seat on this ride.',
+      );
+    }
+
+    var requestId = match.backendRequestId ?? _activePassengerRequest?.id;
+    if (requestId == null ||
+        _activePassengerRequest?.status == PassengerRequestStatus.cancelled) {
+      final createdReq = await backend.createPassengerRequest(
+        pickupLocation: match.passengerPickup.name,
+        destination: match.passengerDropoff.name,
+        departureTime: match.ride.departureTime,
+        flexibleMinutes: match.ride.flexibilityMinutes,
+        passengerCount: match.passengerCount,
+        pickupLat: match.passengerPickup.latitude,
+        pickupLng: match.passengerPickup.longitude,
+        destinationLat: match.passengerDropoff.latitude,
+        destinationLng: match.passengerDropoff.longitude,
+      );
+      _activePassengerRequest = createdReq;
+      requestId = createdReq.id!;
+    }
+
+    final rideMatch = await backend.requestToJoin(rideId, requestId);
+
+    // Build an immediate JourneyRecord for confirmation screen, then refresh DB lists.
+    final optimisticRecord = JourneyRecord(
+      id: 'passenger_req_${requestId}_match_${rideMatch.id ?? 0}',
+      backendRideId: rideId,
+      backendRequestId: requestId,
+      backendMatchId: rideMatch.id,
+      bookingCode: 'SFR-${rideMatch.id ?? requestId}',
+      role: JourneyRole.passenger,
+      status: JourneyStatus.pending,
+      match: RideMatchPreview(
+        backendRequestId: requestId,
+        backendMatchId: rideMatch.id,
+        ride: match.ride,
+        passengerPickup: match.passengerPickup,
+        passengerDropoff: match.passengerDropoff,
+        compatibilityScore: rideMatch.compatibilityScore.round().clamp(1, 99),
+        estimatedCostContributionInr: rideMatch.estimatedCost.round(),
+        passengerCount: match.passengerCount,
+        estimatedPickupTime: match.estimatedPickupTime,
+        estimatedArrivalTime: match.estimatedPickupTime.add(
+          Duration(minutes: rideMatch.estimatedDuration),
+        ),
+        detourKm: match.detourKm,
+        matchReasons: match.matchReasons,
+        optimizedStops: rideMatch.optimizedStops,
+        explanation: match.explanation,
+        co2SavedKg: match.co2SavedKg,
+      ),
+      createdAt: rideMatch.createdAt.toLocal(),
+    );
+
+    await refreshAllData();
+
+    for (final j in _passengerJourneys) {
+      if (j.backendMatchId == rideMatch.id) {
+        return j;
+      }
+    }
+    return optimisticRecord;
+  }
+
+  /// Driver fetches optimized multi-passenger route from `MatchingEndpoint`.
+  Future<MultiPassengerPlan?> fetchMultiPassengerPlan(int rideId) async {
+    return backend.planMultiPassengerRide(rideId);
+  }
+
+  /// Driver accepts a passenger request and refreshes ride & passenger state.
+  Future<void> acceptJoinRequest(int matchId) async {
+    await backend.acceptRequest(matchId);
+    await refreshAllData();
+  }
+
+  /// Driver rejects a passenger request and refreshes ride state.
+  Future<void> rejectJoinRequest(int matchId) async {
+    await backend.rejectRequest(matchId);
+    await refreshAllData();
+  }
+
+  /// Driver marks a ride completed and refreshes My Rides / Explore.
+  Future<void> completeDriverRide(int rideId) async {
+    await backend.completeRide(rideId);
+    await refreshAllData();
+  }
+
+  /// Driver cancels an offered ride safely and refreshes My Rides / Explore.
+  Future<void> cancelDriverRide(int rideId) async {
+    await backend.cancelRide(rideId);
+    await refreshAllData();
+  }
+
+  /// Passenger cancels their own join request (or standalone passenger request)
+  /// and refreshes My Rides / Explore seat availability.
+  Future<void> cancelPassengerJourney(JourneyRecord journey) async {
+    if (journey.backendMatchId != null) {
+      await backend.cancelJoinRequest(journey.backendMatchId!);
+    } else if (journey.backendRequestId != null) {
+      await backend.cancelPassengerRequest(journey.backendRequestId!);
+    }
+    if (_activePassengerRequest?.id == journey.backendRequestId) {
+      _activePassengerRequest = null;
+    }
+    await refreshAllData();
+  }
+
+  /// Updates user name/college on Serverpod and local preference toggles.
+  Future<void> updateBackendProfile({
+    String? name,
+    String? college,
+    StudentProfile? localPreferences,
+  }) async {
+    if (localPreferences != null) {
+      _profile = localPreferences;
+      notifyListeners();
+    }
+    if (name != null || college != null) {
+      final updated = await backend.updateUserProfile(
+        name: name,
+        college: college,
+      );
+      _backendUser = updated;
+      _syncProfileStats(
+        _backendVehicles.isNotEmpty ? _backendVehicles.first : null,
+      );
+      notifyListeners();
+    }
   }
 }

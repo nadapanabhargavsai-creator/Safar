@@ -2,6 +2,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 import '../services/auth_service.dart';
+import '../services/matching_engine.dart';
 import '../services/ride_stop_service.dart';
 import '../services/validation_service.dart';
 
@@ -341,5 +342,237 @@ class RideEndpoint extends Endpoint {
 
     session.log('Cancelled ride id=$rideId safely.');
     return cancelled;
+  }
+
+  /// Marks an owned active or full ride as completed.
+  Future<Ride> completeRide(Session session, int rideId) async {
+    final completed = await session.db.transaction((transaction) async {
+      final ride = await Ride.db.findFirstRow(
+        session,
+        where: (t) => t.id.equals(rideId),
+        transaction: transaction,
+        lockMode: LockMode.forUpdate,
+      );
+      if (ride == null) {
+        throw SafarException(code: 'NOT_FOUND', message: 'Ride not found.');
+      }
+      SafarAuthService.requireOwnership(session, ride.driverId, 'ride');
+
+      if (ride.status == RideStatus.cancelled) {
+        throw SafarException(
+          code: 'INVALID_STATE',
+          message: 'Cancelled rides cannot be marked as completed.',
+        );
+      }
+      if (ride.status == RideStatus.completed) {
+        return ride;
+      }
+
+      return Ride.db.updateRow(
+        session,
+        ride.copyWith(status: RideStatus.completed),
+        transaction: transaction,
+      );
+    });
+
+    session.log('Completed ride id=$rideId.');
+    return completed;
+  }
+
+  /// Lists active rides enriched with driver & vehicle metadata for Explore.
+  /// Leaves [confirmedPassengers] empty so unrelated users only see public offer info.
+  Future<List<RideDetailsResult>> getAvailableRideCards(
+    Session session, {
+    String? pickupFilter,
+    String? destinationFilter,
+    int minSeats = 1,
+  }) async {
+    final rides = await getAvailableRides(
+      session,
+      pickupFilter: pickupFilter,
+      destinationFilter: destinationFilter,
+      minSeats: minSeats,
+    );
+    if (rides.isEmpty) return const [];
+
+    final driverIds = rides.map((r) => r.driverId).toSet();
+    final vehicleIds = rides.map((r) => r.vehicleId).toSet();
+    final drivers = await User.db.find(
+      session,
+      where: (t) => t.id.inSet(driverIds),
+    );
+    final vehicles = await Vehicle.db.find(
+      session,
+      where: (t) => t.id.inSet(vehicleIds),
+    );
+    final driversById = {for (final d in drivers) d.id!: d};
+    final vehiclesById = {for (final v in vehicles) v.id!: v};
+
+    final results = <RideDetailsResult>[];
+    for (final ride in rides) {
+      final driver = driversById[ride.driverId];
+      final vehicle = vehiclesById[ride.vehicleId];
+      if (driver == null || vehicle == null) continue;
+      results.add(
+        RideDetailsResult(
+          ride: ride,
+          driver: driver,
+          vehicle: vehicle,
+          stops: const [],
+          confirmedPassengers: const [],
+        ),
+      );
+    }
+    return results;
+  }
+
+  /// Lists all rides offered by the authenticated driver together with incoming
+  /// passenger requests, confirmed passengers, stops, and multi-passenger plan.
+  Future<List<DriverRideSummary>> getMyDriverRides(Session session) async {
+    final callerId = SafarAuthService.requireUserId(session);
+    final driver = await User.db.findById(session, callerId);
+    if (driver == null) {
+      throw SafarException(
+        code: 'NOT_FOUND',
+        message: 'Driver profile not found.',
+      );
+    }
+
+    final rides = await Ride.db.find(
+      session,
+      where: (t) => t.driverId.equals(callerId),
+      orderBy: (t) => t.createdAt.desc(),
+    );
+    if (rides.isEmpty) return const [];
+
+    final vehicleIds = rides.map((r) => r.vehicleId).toSet();
+    final vehicles = await Vehicle.db.find(
+      session,
+      where: (t) => t.id.inSet(vehicleIds),
+    );
+    final vehiclesById = {for (final v in vehicles) v.id!: v};
+
+    final openSearchingRequests = await PassengerRequest.db.find(
+      session,
+      where: (t) =>
+          (t.status.equals(PassengerRequestStatus.searching) |
+              t.status.equals(PassengerRequestStatus.matched)) &
+          t.passengerId.notEquals(callerId),
+    );
+
+    final summaries = <DriverRideSummary>[];
+    for (final ride in rides) {
+      final rideId = ride.id!;
+      final vehicle = vehiclesById[ride.vehicleId];
+      if (vehicle == null) continue;
+
+      final stops = await RideStop.db.find(
+        session,
+        where: (t) => t.rideId.equals(rideId),
+        orderBy: (t) => t.stopSequence,
+      );
+
+      final matches = await RideMatch.db.find(
+        session,
+        where: (t) => t.rideId.equals(rideId),
+        orderBy: (t) => t.createdAt.desc(),
+      );
+
+      final reqIds = matches
+          .map((m) => m.passengerRequestId)
+          .whereType<int>()
+          .toSet();
+      final matchedRequests = reqIds.isEmpty
+          ? <PassengerRequest>[]
+          : await PassengerRequest.db.find(
+              session,
+              where: (t) => t.id.inSet(reqIds),
+            );
+      final reqById = {for (final r in matchedRequests) r.id!: r};
+
+      final userIds = <int>{
+        ...matches.expand((m) => m.passengerIds),
+        ...openSearchingRequests.map((r) => r.passengerId),
+      };
+      final users = userIds.isEmpty
+          ? <User>[]
+          : await User.db.find(
+              session,
+              where: (t) => t.id.inSet(userIds),
+            );
+      final usersById = {for (final u in users) u.id!: u};
+
+      final incomingRequests = <DriverJoinRequestView>[];
+      final confirmedPassengers = <User>[];
+      final seenConfirmed = <int>{};
+      final optimizationCandidates = <PassengerRequest>[];
+
+      for (final match in matches) {
+        if (match.status == RideMatchStatus.cancelled) continue;
+        final primaryPid = match.passengerIds.isNotEmpty
+            ? match.passengerIds.first
+            : null;
+        final passenger = primaryPid != null ? usersById[primaryPid] : null;
+        if (passenger == null) continue;
+
+        final linkedReq = match.passengerRequestId != null
+            ? reqById[match.passengerRequestId!]
+            : null;
+
+        incomingRequests.add(
+          DriverJoinRequestView(
+            match: match,
+            passenger: passenger,
+            passengerRequest: linkedReq,
+          ),
+        );
+
+        if (match.status == RideMatchStatus.accepted) {
+          for (final pid in match.passengerIds) {
+            final u = usersById[pid];
+            if (u != null && seenConfirmed.add(pid)) {
+              confirmedPassengers.add(u);
+            }
+          }
+        }
+        if ((match.status == RideMatchStatus.pending ||
+                match.status == RideMatchStatus.accepted) &&
+            linkedReq != null) {
+          optimizationCandidates.add(linkedReq);
+        }
+      }
+
+      MultiPassengerPlan? plan;
+      if (ride.status == RideStatus.active) {
+        final combinedRequests = <PassengerRequest>[
+          ...optimizationCandidates,
+          ...openSearchingRequests.where(
+            (r) => !optimizationCandidates.any((c) => c.id == r.id),
+          ),
+        ];
+        if (combinedRequests.isNotEmpty) {
+          plan = SafarMatchingEngine.planBestMultiPassengerBundle(
+            ride: ride,
+            driver: driver,
+            vehicle: vehicle,
+            candidateRequests: combinedRequests,
+            usersById: usersById,
+          );
+        }
+      }
+
+      summaries.add(
+        DriverRideSummary(
+          ride: ride,
+          vehicle: vehicle,
+          stops: stops,
+          incomingRequests: incomingRequests,
+          confirmedPassengers: confirmedPassengers,
+          multiPassengerPlan: plan,
+        ),
+      );
+    }
+
+    return summaries;
   }
 }

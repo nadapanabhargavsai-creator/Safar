@@ -1,0 +1,6 @@
+### Incoming passenger join request enriched with passenger details for the driver.
+class: DriverJoinRequestView
+fields:
+  match: RideMatch
+  passenger: User
+  passengerRequest: PassengerRequest?

@@ -8,6 +8,7 @@ import '../animations/safar_motion.dart';
 import '../animations/safari_road_painter.dart';
 import '../data/preview_data.dart';
 import '../models/safar_models.dart';
+import '../services/safar_backend_client.dart';
 import '../state/safar_app_state.dart';
 import '../theme/safar_theme.dart';
 import '../widgets/route_map_canvas.dart';
@@ -16,21 +17,33 @@ import '../widgets/safar_cards.dart';
 import 'ride_confirmation_screen.dart';
 
 /// Optimized Route Details screen with animated route overlap, timeline,
-/// petrol-split breakdown, and booking confirmation trigger.
-class RouteDetailsScreen extends StatelessWidget {
+/// petrol-split breakdown, and real Serverpod join request confirmation.
+class RouteDetailsScreen extends StatefulWidget {
   final SafarAppState appState;
   final RideMatchPreview match;
+  final bool readOnly;
 
   const RouteDetailsScreen({
     super.key,
     required this.appState,
     required this.match,
+    this.readOnly = false,
   });
 
+  @override
+  State<RouteDetailsScreen> createState() => _RouteDetailsScreenState();
+}
+
+class _RouteDetailsScreenState extends State<RouteDetailsScreen> {
+  bool _submitting = false;
+
   Future<void> _openInGoogleMaps(BuildContext context) async {
+    final match = widget.match;
     final ride = match.ride;
-    final origin = '${match.passengerPickup.latitude},${match.passengerPickup.longitude}';
-    final dest = '${match.passengerDropoff.latitude},${match.passengerDropoff.longitude}';
+    final origin =
+        '${match.passengerPickup.latitude},${match.passengerPickup.longitude}';
+    final dest =
+        '${match.passengerDropoff.latitude},${match.passengerDropoff.longitude}';
     final mode = ride.vehicle.isBike ? 'two-wheeler' : 'driving';
     final uri = Uri.parse(
       'https://www.google.com/maps/dir/?api=1&origin=$origin&destination=$dest&travelmode=$mode',
@@ -43,21 +56,59 @@ class RouteDetailsScreen extends StatelessWidget {
     }
   }
 
-  void _confirmBooking(BuildContext context) {
-    final record = appState.bookMatchedRide(match);
-    Navigator.of(context).pushReplacement(
-      SafarPageRoute(
-        builder: (_) => RideConfirmationScreen(
-          appState: appState,
-          journey: record,
+  Future<void> _confirmBooking(BuildContext context) async {
+    setState(() => _submitting = true);
+    try {
+      final record = await widget.appState.requestToJoinBackend(widget.match);
+      if (!context.mounted) return;
+      setState(() => _submitting = false);
+      await Navigator.of(context).pushReplacement(
+        SafarPageRoute(
+          builder: (_) => RideConfirmationScreen(
+            appState: widget.appState,
+            journey: record,
+          ),
         ),
-      ),
-    );
+      );
+    } on SafarApiException catch (e) {
+      if (!context.mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final match = widget.match;
     final ride = match.ride;
+    final appState = widget.appState;
+    final isOwnRide = ride.backendDriverId != null &&
+        ride.backendDriverId == appState.currentUserId;
+    final alreadyRequested = appState.hasActiveJoinForRide(ride.backendRideId);
+    final hasEnoughSeats = ride.availableSeats >= match.passengerCount;
+
+    final canRequest = !widget.readOnly &&
+        !isOwnRide &&
+        !alreadyRequested &&
+        hasEnoughSeats;
+
+    final buttonLabel = widget.readOnly
+        ? 'Viewing Route'
+        : isOwnRide
+        ? 'Your Driver Offer (Manage in My Rides)'
+        : alreadyRequested
+        ? 'Request Already Active'
+        : hasEnoughSeats
+        ? 'Request Seat (${match.passengerCount})'
+        : 'Insufficient Seats';
 
     return Scaffold(
       appBar: AppBar(
@@ -68,7 +119,7 @@ class RouteDetailsScreen extends StatelessWidget {
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: 16),
-            child: Center(child: PreviewModeBadge(label: 'UI PREVIEW')),
+            child: Center(child: LiveBackendBadge(label: 'LIVE ROUTE')),
           ),
         ],
       ),
@@ -342,14 +393,11 @@ class RouteDetailsScreen extends StatelessWidget {
               const SizedBox(width: 16),
               Expanded(
                 child: AnimatedRideButton(
-                  label: ride.availableSeats > 0
-                      ? 'Confirm & Request Seat'
-                      : 'No Seats Left',
+                  label: buttonLabel,
                   icon: Icons.check_circle_outline_rounded,
+                  isLoading: _submitting,
                   driveForwardOnTap: true,
-                  onPressed: ride.availableSeats > 0
-                      ? () => _confirmBooking(context)
-                      : null,
+                  onPressed: canRequest ? () => _confirmBooking(context) : null,
                 ),
               ),
             ],

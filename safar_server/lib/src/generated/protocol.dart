@@ -11,20 +11,29 @@
 // ignore_for_file: dead_code, unnecessary_type_check
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:safar_server/src/generated/driver_ride_summary.dart'
+    as _i2l8tqqs;
 import 'package:safar_server/src/generated/match_candidate.dart' as _ig448nn8;
+import 'package:safar_server/src/generated/passenger_journey_view.dart'
+    as _ik4tedqu;
 import 'package:safar_server/src/generated/passenger_request.dart' as _iaigurk6;
 import 'package:safar_server/src/generated/ride.dart' as _ifvvc0oj;
+import 'package:safar_server/src/generated/ride_details_result.dart'
+    as _itlpcq6b;
 import 'package:safar_server/src/generated/user.dart' as _iou5hyfp;
 import 'package:safar_server/src/generated/vehicle.dart' as _iu9kbid2;
 import 'package:serverpod/protocol.dart' as _isp;
 import 'package:serverpod/serverpod.dart' as _is;
 import 'auth_session_result.dart' as _ijms0mtk;
 import 'compatibility_breakdown.dart' as _i8p0gino;
+import 'driver_join_request_view.dart' as _ihp8fs26;
+import 'driver_ride_summary.dart' as _iu8qwki3;
 import 'greetings/greeting.dart' as _izw8z7ou;
 import 'health/backend_health.dart' as _ikpil6ki;
 import 'match_candidate.dart' as _iofbhpgx;
 import 'multi_passenger_plan.dart' as _it51em12;
 import 'passenger_cost_breakdown.dart' as _ig6mmkl5;
+import 'passenger_journey_view.dart' as _il2ni4dt;
 import 'passenger_request.dart' as _iydfy83x;
 import 'passenger_request_status.dart' as _icmj3r7t;
 import 'recurring_schedule.dart' as _it1t7ij7;
@@ -44,11 +53,14 @@ import 'vehicle.dart' as _imszitsy;
 import 'verification_status.dart' as _i6gc4kpj;
 export 'auth_session_result.dart';
 export 'compatibility_breakdown.dart';
+export 'driver_join_request_view.dart';
+export 'driver_ride_summary.dart';
 export 'greetings/greeting.dart';
 export 'health/backend_health.dart';
 export 'match_candidate.dart';
 export 'multi_passenger_plan.dart';
 export 'passenger_cost_breakdown.dart';
+export 'passenger_journey_view.dart';
 export 'passenger_request.dart';
 export 'passenger_request_status.dart';
 export 'recurring_schedule.dart';
@@ -82,11 +94,14 @@ class Protocol extends _is.DatabaseSerializationManager
         types: const [
           _is.getType<_ijms0mtk.AuthSessionResult>,
           _is.getType<_i8p0gino.CompatibilityBreakdown>,
+          _is.getType<_ihp8fs26.DriverJoinRequestView>,
+          _is.getType<_iu8qwki3.DriverRideSummary>,
           _is.getType<_izw8z7ou.Greeting>,
           _is.getType<_ikpil6ki.BackendHealth>,
           _is.getType<_iofbhpgx.MatchCandidate>,
           _is.getType<_it51em12.MultiPassengerPlan>,
           _is.getType<_ig6mmkl5.PassengerCostBreakdown>,
+          _is.getType<_il2ni4dt.PassengerJourneyView>,
           _is.getType<_iydfy83x.PassengerRequest>,
           _is.getType<_icmj3r7t.PassengerRequestStatus>,
           _is.getType<_it1t7ij7.RecurringSchedule>,
@@ -106,11 +121,14 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i6gc4kpj.VerificationStatus>,
           _is.getType<_ijms0mtk.AuthSessionResult?>,
           _is.getType<_i8p0gino.CompatibilityBreakdown?>,
+          _is.getType<_ihp8fs26.DriverJoinRequestView?>,
+          _is.getType<_iu8qwki3.DriverRideSummary?>,
           _is.getType<_izw8z7ou.Greeting?>,
           _is.getType<_ikpil6ki.BackendHealth?>,
           _is.getType<_iofbhpgx.MatchCandidate?>,
           _is.getType<_it51em12.MultiPassengerPlan?>,
           _is.getType<_ig6mmkl5.PassengerCostBreakdown?>,
+          _is.getType<_il2ni4dt.PassengerJourneyView?>,
           _is.getType<_iydfy83x.PassengerRequest?>,
           _is.getType<_icmj3r7t.PassengerRequestStatus?>,
           _is.getType<_it1t7ij7.RecurringSchedule?>,
@@ -129,15 +147,19 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_imszitsy.Vehicle?>,
           _is.getType<_i6gc4kpj.VerificationStatus?>,
           _is.getType<List<String>>,
+          _is.getType<List<_iuewqipb.RideStop>>,
+          _is.getType<List<_ihp8fs26.DriverJoinRequestView>>,
           _is.getType<List<_iv73i78m.User>>,
           _is.getType<List<_iydfy83x.PassengerRequest>>,
-          _is.getType<List<_iuewqipb.RideStop>>,
           _is.getType<List<_ig6mmkl5.PassengerCostBreakdown>>,
           _is.getType<List<int>>,
           _is.getType<List<_ig448nn8.MatchCandidate>>,
           _is.getType<List<int>>,
           _is.getType<List<_iaigurk6.PassengerRequest>>,
+          _is.getType<List<_ik4tedqu.PassengerJourneyView>>,
           _is.getType<List<_ifvvc0oj.Ride>>,
+          _is.getType<List<_itlpcq6b.RideDetailsResult>>,
+          _is.getType<List<_i2l8tqqs.DriverRideSummary>>,
           _is.getType<List<_iou5hyfp.User>>,
           _is.getType<List<_iu9kbid2.Vehicle>>,
         ],
@@ -145,11 +167,14 @@ class Protocol extends _is.DatabaseSerializationManager
         classNames: const [
           'AuthSessionResult',
           'CompatibilityBreakdown',
+          'DriverJoinRequestView',
+          'DriverRideSummary',
           'Greeting',
           'BackendHealth',
           'MatchCandidate',
           'MultiPassengerPlan',
           'PassengerCostBreakdown',
+          'PassengerJourneyView',
           'PassengerRequest',
           'PassengerRequestStatus',
           'RecurringSchedule',
@@ -1156,6 +1181,12 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _i8p0gino.CompatibilityBreakdown) {
       return _i8p0gino.CompatibilityBreakdown.fromJson(data) as T;
     }
+    if (t == _ihp8fs26.DriverJoinRequestView) {
+      return _ihp8fs26.DriverJoinRequestView.fromJson(data) as T;
+    }
+    if (t == _iu8qwki3.DriverRideSummary) {
+      return _iu8qwki3.DriverRideSummary.fromJson(data) as T;
+    }
     if (t == _izw8z7ou.Greeting) {
       return _izw8z7ou.Greeting.fromJson(data) as T;
     }
@@ -1170,6 +1201,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _ig6mmkl5.PassengerCostBreakdown) {
       return _ig6mmkl5.PassengerCostBreakdown.fromJson(data) as T;
+    }
+    if (t == _il2ni4dt.PassengerJourneyView) {
+      return _il2ni4dt.PassengerJourneyView.fromJson(data) as T;
     }
     if (t == _iydfy83x.PassengerRequest) {
       return _iydfy83x.PassengerRequest.fromJson(data) as T;
@@ -1232,6 +1266,16 @@ class Protocol extends _is.DatabaseSerializationManager
               : null)
           as T;
     }
+    if (t == _is.getType<_ihp8fs26.DriverJoinRequestView?>()) {
+      return (data != null
+              ? _ihp8fs26.DriverJoinRequestView.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iu8qwki3.DriverRideSummary?>()) {
+      return (data != null ? _iu8qwki3.DriverRideSummary.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_izw8z7ou.Greeting?>()) {
       return (data != null ? _izw8z7ou.Greeting.fromJson(data) : null) as T;
     }
@@ -1250,6 +1294,12 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _is.getType<_ig6mmkl5.PassengerCostBreakdown?>()) {
       return (data != null
               ? _ig6mmkl5.PassengerCostBreakdown.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_il2ni4dt.PassengerJourneyView?>()) {
+      return (data != null
+              ? _il2ni4dt.PassengerJourneyView.fromJson(data)
               : null)
           as T;
     }
@@ -1320,6 +1370,18 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
+    if (t == List<_iuewqipb.RideStop>) {
+      return (data as List)
+              .map((e) => deserialize<_iuewqipb.RideStop>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ihp8fs26.DriverJoinRequestView>) {
+      return (data as List)
+              .map((e) => deserialize<_ihp8fs26.DriverJoinRequestView>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_iv73i78m.User>) {
       return (data as List).map((e) => deserialize<_iv73i78m.User>(e)).toList()
           as T;
@@ -1327,12 +1389,6 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == List<_iydfy83x.PassengerRequest>) {
       return (data as List)
               .map((e) => deserialize<_iydfy83x.PassengerRequest>(e))
-              .toList()
-          as T;
-    }
-    if (t == List<_iuewqipb.RideStop>) {
-      return (data as List)
-              .map((e) => deserialize<_iuewqipb.RideStop>(e))
               .toList()
           as T;
     }
@@ -1360,8 +1416,26 @@ class Protocol extends _is.DatabaseSerializationManager
               .toList()
           as T;
     }
+    if (t == List<_ik4tedqu.PassengerJourneyView>) {
+      return (data as List)
+              .map((e) => deserialize<_ik4tedqu.PassengerJourneyView>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_ifvvc0oj.Ride>) {
       return (data as List).map((e) => deserialize<_ifvvc0oj.Ride>(e)).toList()
+          as T;
+    }
+    if (t == List<_itlpcq6b.RideDetailsResult>) {
+      return (data as List)
+              .map((e) => deserialize<_itlpcq6b.RideDetailsResult>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i2l8tqqs.DriverRideSummary>) {
+      return (data as List)
+              .map((e) => deserialize<_i2l8tqqs.DriverRideSummary>(e))
+              .toList()
           as T;
     }
     if (t == List<_iou5hyfp.User>) {
@@ -1391,11 +1465,14 @@ class Protocol extends _is.DatabaseSerializationManager
     return switch (type) {
       _ijms0mtk.AuthSessionResult => 'AuthSessionResult',
       _i8p0gino.CompatibilityBreakdown => 'CompatibilityBreakdown',
+      _ihp8fs26.DriverJoinRequestView => 'DriverJoinRequestView',
+      _iu8qwki3.DriverRideSummary => 'DriverRideSummary',
       _izw8z7ou.Greeting => 'Greeting',
       _ikpil6ki.BackendHealth => 'BackendHealth',
       _iofbhpgx.MatchCandidate => 'MatchCandidate',
       _it51em12.MultiPassengerPlan => 'MultiPassengerPlan',
       _ig6mmkl5.PassengerCostBreakdown => 'PassengerCostBreakdown',
+      _il2ni4dt.PassengerJourneyView => 'PassengerJourneyView',
       _iydfy83x.PassengerRequest => 'PassengerRequest',
       _icmj3r7t.PassengerRequestStatus => 'PassengerRequestStatus',
       _it1t7ij7.RecurringSchedule => 'RecurringSchedule',
@@ -1431,6 +1508,10 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'AuthSessionResult';
       case _i8p0gino.CompatibilityBreakdown():
         return 'CompatibilityBreakdown';
+      case _ihp8fs26.DriverJoinRequestView():
+        return 'DriverJoinRequestView';
+      case _iu8qwki3.DriverRideSummary():
+        return 'DriverRideSummary';
       case _izw8z7ou.Greeting():
         return 'Greeting';
       case _ikpil6ki.BackendHealth():
@@ -1441,6 +1522,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'MultiPassengerPlan';
       case _ig6mmkl5.PassengerCostBreakdown():
         return 'PassengerCostBreakdown';
+      case _il2ni4dt.PassengerJourneyView():
+        return 'PassengerJourneyView';
       case _iydfy83x.PassengerRequest():
         return 'PassengerRequest';
       case _icmj3r7t.PassengerRequestStatus():
@@ -1495,6 +1578,12 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'CompatibilityBreakdown') {
       return deserialize<_i8p0gino.CompatibilityBreakdown>(data['data']);
     }
+    if (dataClassName == 'DriverJoinRequestView') {
+      return deserialize<_ihp8fs26.DriverJoinRequestView>(data['data']);
+    }
+    if (dataClassName == 'DriverRideSummary') {
+      return deserialize<_iu8qwki3.DriverRideSummary>(data['data']);
+    }
     if (dataClassName == 'Greeting') {
       return deserialize<_izw8z7ou.Greeting>(data['data']);
     }
@@ -1509,6 +1598,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'PassengerCostBreakdown') {
       return deserialize<_ig6mmkl5.PassengerCostBreakdown>(data['data']);
+    }
+    if (dataClassName == 'PassengerJourneyView') {
+      return deserialize<_il2ni4dt.PassengerJourneyView>(data['data']);
     }
     if (dataClassName == 'PassengerRequest') {
       return deserialize<_iydfy83x.PassengerRequest>(data['data']);

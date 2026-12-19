@@ -487,7 +487,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   ),
                                 ),
                               ),
-                              const PreviewModeBadge(label: 'UI PREVIEW'),
+                              IconButton(
+                                tooltip: 'Refresh rides from Serverpod',
+                                onPressed: widget.appState.isLoadingOffers
+                                    ? null
+                                    : widget.appState.refreshAvailableRides,
+                                icon: const Icon(
+                                  Icons.refresh_rounded,
+                                  size: 18,
+                                  color: SafarColors.emeraldBright,
+                                ),
+                              ),
+                              const LiveBackendBadge(label: 'LIVE DB'),
+                              if (widget.appState.isDemoMode) ...[
+                                const SizedBox(width: 6),
+                                const PreviewModeBadge(label: 'DEMO MODE'),
+                              ],
                             ],
                           ),
                           const SizedBox(height: 10),
@@ -517,9 +532,78 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          if (matches.isEmpty)
+                          if (widget.appState.isLoadingOffers && offers.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 28),
+                              child: Center(
+                                child: Column(
+                                  children: [
+                                    CircularProgressIndicator(),
+                                    SizedBox(height: 12),
+                                    Text(
+                                      'Loading active rides from Serverpod...',
+                                      style: TextStyle(
+                                        color: SafarColors.textSecondary,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          else if (widget.appState.offersError != null &&
+                              offers.isEmpty)
                             SafarEmptyState(
-                              icon: Icons.directions_car_outlined,
+                              icon: Icons.cloud_off_rounded,
+                              title: 'Unable to load rides',
+                              message: widget.appState.offersError!,
+                              actionLabel: 'Retry',
+                              onAction: widget.appState.refreshAvailableRides,
+                            )
+                          else if (offers.isEmpty)
+                            Column(
+                              children: [
+                                SafarEmptyState(
+                                  icon: Icons.directions_car_outlined,
+                                  title: 'No active rides in database yet',
+                                  message:
+                                      'Offer a ride on your corridor or load clearly labelled Hyderabad DEMO MODE rides into PostgreSQL.',
+                                  actionLabel: 'Offer a Ride',
+                                  onAction: () => widget.appState.setTabIndex(1),
+                                ),
+                                const SizedBox(height: 10),
+                                OutlinedButton.icon(
+                                  onPressed: () async {
+                                    final messenger =
+                                        ScaffoldMessenger.of(context);
+                                    try {
+                                      final count = await widget.appState
+                                          .seedHyderabadDemoRides();
+                                      if (!mounted) return;
+                                      messenger.showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'DEMO MODE: Loaded $count Hyderabad Car & Bike rides in PostgreSQL.',
+                                          ),
+                                        ),
+                                      );
+                                    } catch (e) {
+                                      if (!mounted) return;
+                                      messenger.showSnackBar(
+                                        SnackBar(content: Text(e.toString())),
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(Icons.bolt_rounded),
+                                  label: const Text(
+                                    'Seed Hyderabad Rides (DEMO MODE)',
+                                  ),
+                                ),
+                              ],
+                            )
+                          else if (matches.isEmpty)
+                            SafarEmptyState(
+                              icon: Icons.search_off_rounded,
                               title: 'No matching rides for this filter',
                               message:
                                   'Try clearing your hub filter or switching to "All" rides.',

@@ -4,6 +4,7 @@ import 'package:safar_client/safar_client.dart';
 
 import '../animations/safar_motion.dart';
 import '../models/safar_models.dart';
+import '../services/safar_backend_client.dart';
 import '../state/safar_app_state.dart';
 import '../theme/safar_theme.dart';
 import '../widgets/safar_brand.dart';
@@ -47,20 +48,94 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _editProfileDialog(StudentProfile profile) async {
+    final nameCtrl = TextEditingController(text: profile.fullName);
+    final collegeCtrl = TextEditingController(text: profile.collegeName);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: SafarColors.bgSurface,
+        title: const Text('Edit Student Profile'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Full Name'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: collegeCtrl,
+              decoration: const InputDecoration(labelText: 'College / Campus'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    final newName = nameCtrl.text.trim();
+    final newCollege = collegeCtrl.text.trim();
+    nameCtrl.dispose();
+    collegeCtrl.dispose();
+
+    if (confirmed != true || !mounted) return;
+    if (newName.length < 2 || newCollege.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Name and college must be at least 2 characters.'),
+        ),
+      );
+      return;
+    }
+
+    try {
+      await widget.appState.updateBackendProfile(
+        name: newName,
+        college: newCollege,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile updated in PostgreSQL.')),
+      );
+    } on SafarApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
+  }
+
   Future<void> _editVehicleDialog(StudentProfile profile) async {
     var category = profile.vehicle?.category ?? VehicleCategory.car;
     final modelCtrl = TextEditingController(text: profile.vehicle?.model ?? '');
-    final colorCtrl = TextEditingController(text: profile.vehicle?.color ?? '');
     final plateCtrl = TextEditingController(
       text: profile.vehicle?.plateNumber ?? '',
     );
+    var seats = category == VehicleCategory.bike
+        ? 2
+        : (profile.vehicle?.totalSeats ?? 4).clamp(2, 6);
 
-    final saved = await showDialog<VehicleInfo>(
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: SafarColors.bgSurface,
-          title: const Text('Update Vehicle Details'),
+          title: Text(
+            profile.vehicle?.backendVehicleId != null
+                ? 'Update Vehicle Details'
+                : 'Add Vehicle Details',
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -70,63 +145,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ChoiceChip(
                     label: const Text('Car'),
                     selected: category == VehicleCategory.car,
-                    onSelected: (_) =>
-                        setDialogState(() => category = VehicleCategory.car),
+                    onSelected: (_) => setDialogState(() {
+                      category = VehicleCategory.car;
+                      if (seats < 2) seats = 4;
+                    }),
                   ),
                   ChoiceChip(
                     label: const Text('Bike / Two-Wheeler'),
                     selected: category == VehicleCategory.bike,
-                    onSelected: (_) =>
-                        setDialogState(() => category = VehicleCategory.bike),
+                    onSelected: (_) => setDialogState(() {
+                      category = VehicleCategory.bike;
+                      seats = 2;
+                    }),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: modelCtrl,
-                decoration: const InputDecoration(labelText: 'Vehicle Model'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: colorCtrl,
-                decoration: const InputDecoration(labelText: 'Color'),
+                decoration: InputDecoration(
+                  labelText: category == VehicleCategory.bike
+                      ? 'Bike / Scooter Model'
+                      : 'Car Model',
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: plateCtrl,
-                decoration: const InputDecoration(labelText: 'Plate Number'),
+                decoration: const InputDecoration(
+                  labelText: 'Registration Plate (e.g. TS 09 EX 4821)',
+                ),
               ),
+              if (category == VehicleCategory.car) ...[
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Total Vehicle Seats'),
+                    DropdownButton<int>(
+                      value: seats,
+                      dropdownColor: SafarColors.bgSurface,
+                      items: [2, 3, 4, 5, 6]
+                          .map(
+                            (s) => DropdownMenuItem(
+                              value: s,
+                              child: Text('$s seats'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => seats = v);
+                      },
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(context).pop(false),
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () {
-                Navigator.of(context).pop(
-                  VehicleInfo(
-                    category: category,
-                    model: modelCtrl.text.trim().isEmpty
-                        ? (category == VehicleCategory.bike
-                              ? 'Royal Enfield Hunter 350'
-                              : 'Hyundai i20')
-                        : modelCtrl.text.trim(),
-                    color: colorCtrl.text.trim().isEmpty
-                        ? 'Graphite'
-                        : colorCtrl.text.trim(),
-                    plateNumber: plateCtrl.text.trim().isEmpty
-                        ? 'TS 09 EX 4821'
-                        : plateCtrl.text.trim(),
-                    fuelType: profile.vehicle?.fuelType ?? 'Petrol',
-                    totalSeats: category == VehicleCategory.bike
-                        ? 2
-                        : (profile.vehicle?.totalSeats ?? 4),
-                    helmetProvided: category == VehicleCategory.bike,
-                  ),
-                );
-              },
+              onPressed: () => Navigator.of(context).pop(true),
               child: const Text('Save'),
             ),
           ],
@@ -134,12 +216,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
 
+    final model = modelCtrl.text.trim();
+    final plate = plateCtrl.text.trim().toUpperCase();
     modelCtrl.dispose();
-    colorCtrl.dispose();
     plateCtrl.dispose();
 
-    if (saved != null) {
-      widget.appState.updateProfile(profile.copyWith(vehicle: saved));
+    if (confirmed != true || !mounted) return;
+    if (model.length < 2 || plate.length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Enter a valid vehicle model and registration plate (4+ chars).',
+          ),
+        ),
+      );
+      return;
+    }
+
+    try {
+      await widget.appState.saveVehicle(
+        existingVehicleId: profile.vehicle?.backendVehicleId,
+        category: category,
+        model: model,
+        registrationNumber: plate,
+        totalSeats: category == VehicleCategory.bike ? 2 : seats,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vehicle saved to PostgreSQL.')),
+      );
+    } on SafarApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
     }
   }
 
@@ -160,7 +270,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             actions: const [
               Padding(
                 padding: EdgeInsets.only(right: 16),
-                child: Center(child: PreviewModeBadge(label: 'UI PREVIEW')),
+                child: Center(child: LiveBackendBadge(label: 'LIVE PROFILE')),
               ),
             ],
           ),
@@ -239,6 +349,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                               ],
                             ),
+                          ),
+                          IconButton(
+                            tooltip: 'Edit profile',
+                            onPressed: () => _editProfileDialog(profile),
+                            icon: const Icon(Icons.edit_outlined),
                           ),
                         ],
                       ),
@@ -320,7 +435,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           TextButton(
                             onPressed: () => _editVehicleDialog(profile),
-                            child: const Text('Edit'),
+                            child: Text(
+                              profile.vehicle?.backendVehicleId != null
+                                  ? 'Edit'
+                                  : 'Add',
+                            ),
                           ),
                         ],
                       ),
@@ -339,8 +458,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           value: profile.campusOnly,
                           activeThumbColor: SafarColors.emeraldBright,
-                          onChanged: (val) => widget.appState.updateProfile(
-                            profile.copyWith(campusOnly: val),
+                          onChanged: (val) => widget.appState.updateBackendProfile(
+                            localPreferences: profile.copyWith(campusOnly: val),
                           ),
                         ),
                         const Divider(height: 1),
@@ -348,8 +467,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           title: const Text('AC Preferred'),
                           value: profile.acPreferred,
                           activeThumbColor: SafarColors.emeraldBright,
-                          onChanged: (val) => widget.appState.updateProfile(
-                            profile.copyWith(acPreferred: val),
+                          onChanged: (val) => widget.appState.updateBackendProfile(
+                            localPreferences: profile.copyWith(acPreferred: val),
                           ),
                         ),
                         const Divider(height: 1),
@@ -357,8 +476,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           title: const Text('Music Friendly'),
                           value: profile.musicFriendly,
                           activeThumbColor: SafarColors.emeraldBright,
-                          onChanged: (val) => widget.appState.updateProfile(
-                            profile.copyWith(musicFriendly: val),
+                          onChanged: (val) => widget.appState.updateBackendProfile(
+                            localPreferences: profile.copyWith(musicFriendly: val),
                           ),
                         ),
                         const Divider(height: 1),
@@ -366,8 +485,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           title: const Text('Quiet Study Commute'),
                           value: profile.quietRide,
                           activeThumbColor: SafarColors.emeraldBright,
-                          onChanged: (val) => widget.appState.updateProfile(
-                            profile.copyWith(quietRide: val),
+                          onChanged: (val) => widget.appState.updateBackendProfile(
+                            localPreferences: profile.copyWith(quietRide: val),
                           ),
                         ),
                       ],
@@ -439,14 +558,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                           ] else if (_backendError != null) ...[
                             const SizedBox(height: 10),
-                            Text(
-                              _backendError!,
-                              style: const TextStyle(
-                                color: SafarColors.coral,
-                                fontSize: 12.5,
+                              Text(
+                                _backendError!,
+                                style: const TextStyle(
+                                  color: SafarColors.coral,
+                                  fontSize: 12.5,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          const Divider(height: 22),
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'DEMO MODE: Populate Hyderabad Car & Bike rides in PostgreSQL for judging.',
+                                  style: TextStyle(
+                                    color: SafarColors.textSecondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final messenger =
+                                      ScaffoldMessenger.of(context);
+                                  try {
+                                    final count = await widget.appState
+                                        .seedHyderabadDemoRides();
+                                    if (!mounted) return;
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'DEMO MODE: $count Hyderabad rides active in PostgreSQL.',
+                                        ),
+                                      ),
+                                    );
+                                  } catch (e) {
+                                    if (!mounted) return;
+                                    messenger.showSnackBar(
+                                      SnackBar(content: Text(e.toString())),
+                                    );
+                                  }
+                                },
+                                icon: const Icon(Icons.bolt_rounded, size: 16),
+                                label: const Text('Seed Demo'),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
@@ -454,8 +613,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 20),
 
                   OutlinedButton.icon(
-                    onPressed: () {
-                      widget.appState.signOut();
+                    onPressed: () async {
+                      await widget.appState.signOut();
+                      if (!context.mounted) return;
                       Navigator.of(context).pushAndRemoveUntil(
                         SafarPageRoute(
                           builder: (_) => AuthScreen(appState: widget.appState),

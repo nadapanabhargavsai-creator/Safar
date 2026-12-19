@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../animations/animated_ride_button.dart';
 import '../animations/safar_motion.dart';
+import '../services/safar_backend_client.dart';
 import '../state/safar_app_state.dart';
 import '../theme/safar_theme.dart';
 import '../widgets/safar_brand.dart';
@@ -22,6 +23,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isRegister = false;
   bool _obscurePassword = true;
   bool _submitting = false;
+  String? _authError;
 
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
@@ -41,26 +43,50 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    setState(() => _submitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 280));
-    if (!mounted) return;
+    setState(() {
+      _submitting = true;
+      _authError = null;
+    });
 
-    widget.appState.signInPreview(
-      email: _emailController.text,
-      fullName: _isRegister ? _nameController.text : null,
-      collegeName: _isRegister ? _collegeController.text : null,
-    );
-
-    setState(() => _submitting = false);
-    Navigator.of(context).pushReplacement(
-      SafarPageRoute(
-        builder: (_) => MainShell(appState: widget.appState),
-      ),
-    );
+    try {
+      if (_isRegister) {
+        await widget.appState.registerWithBackend(
+          name: _nameController.text.trim(),
+          email: _emailController.text.trim(),
+          college: _collegeController.text.trim(),
+          password: _passwordController.text,
+        );
+      } else {
+        await widget.appState.loginWithBackend(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+        );
+      }
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      Navigator.of(context).pushReplacement(
+        SafarPageRoute(
+          builder: (_) => MainShell(appState: widget.appState),
+        ),
+      );
+    } on SafarApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _authError = e.message;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _authError = e.toString();
+      });
+    }
   }
 
   void _fillDemoStudent() {
     setState(() {
+      _authError = null;
       _emailController.text = 'aarav.reddy@jntuh.ac.in';
       _passwordController.text = 'safar2026';
       if (_isRegister) {
@@ -68,6 +94,35 @@ class _AuthScreenState extends State<AuthScreen> {
         _collegeController.text = 'JNTUH College of Engineering, Hyderabad';
       }
     });
+  }
+
+  Future<void> _enterDemoMode() async {
+    setState(() {
+      _submitting = true;
+      _authError = null;
+    });
+    try {
+      await widget.appState.enterDemoMode();
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      Navigator.of(context).pushReplacement(
+        SafarPageRoute(
+          builder: (_) => MainShell(appState: widget.appState),
+        ),
+      );
+    } on SafarApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _authError = e.message;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _authError = e.toString();
+      });
+    }
   }
 
   @override
@@ -122,8 +177,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       ],
                     ),
                     const SizedBox(height: 20),
-                    const PreviewModeBadge(
-                      label: 'UI PREVIEW AUTH · LOCAL SESSION',
+                    const LiveBackendBadge(
+                      label: 'SERVERPOD AUTH · POSTGRESQL',
                     ),
                     const SizedBox(height: 18),
                     Container(
@@ -271,6 +326,43 @@ class _AuthScreenState extends State<AuthScreen> {
                               },
                             ),
                             const SizedBox(height: 20),
+                            if (_authError != null) ...[
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: SafarColors.coral.withValues(
+                                    alpha: 0.14,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: SafarColors.coral.withValues(
+                                      alpha: 0.45,
+                                    ),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.error_outline_rounded,
+                                      color: SafarColors.coral,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        _authError!,
+                                        style: const TextStyle(
+                                          color: SafarColors.coral,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                            ],
                             AnimatedRideButton(
                               label: _isRegister
                                   ? 'Create Student Account'
@@ -282,9 +374,21 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                             const SizedBox(height: 12),
                             OutlinedButton.icon(
-                              onPressed: _fillDemoStudent,
+                              onPressed: _submitting ? null : _fillDemoStudent,
                               icon: const Icon(Icons.auto_fix_high_rounded),
-                              label: const Text('Fill Preview Student Credentials'),
+                              label: const Text('Fill Sample Student Credentials'),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: _submitting ? null : _enterDemoMode,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: SafarColors.amber,
+                                side: BorderSide(
+                                  color: SafarColors.amber.withValues(alpha: 0.5),
+                                ),
+                              ),
+                              icon: const Icon(Icons.bolt_rounded),
+                              label: const Text('DEMO MODE · Seed Hyderabad & Enter'),
                             ),
                           ],
                         ),

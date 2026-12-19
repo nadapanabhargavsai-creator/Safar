@@ -1,3 +1,5 @@
+import 'package:safar_client/safar_client.dart';
+
 /// Normalized 2D node & geographic coordinates representing a campus hub,
 /// transit stop, or the user's live GPS location.
 class CampusStop {
@@ -45,6 +47,7 @@ enum VehicleCategory {
 
 /// Vehicle details associated with a student driver or rider.
 class VehicleInfo {
+  final int? backendVehicleId;
   final VehicleCategory category;
   final String model;
   final String color;
@@ -54,6 +57,7 @@ class VehicleInfo {
   final bool helmetProvided;
 
   const VehicleInfo({
+    this.backendVehicleId,
     this.category = VehicleCategory.car,
     required this.model,
     required this.color,
@@ -66,6 +70,7 @@ class VehicleInfo {
   bool get isBike => category == VehicleCategory.bike;
 
   VehicleInfo copyWith({
+    int? backendVehicleId,
     VehicleCategory? category,
     String? model,
     String? color,
@@ -75,6 +80,7 @@ class VehicleInfo {
     bool? helmetProvided,
   }) {
     return VehicleInfo(
+      backendVehicleId: backendVehicleId ?? this.backendVehicleId,
       category: category ?? this.category,
       model: model ?? this.model,
       color: color ?? this.color,
@@ -156,9 +162,11 @@ class StudentProfile {
   }
 }
 
-/// A driver/rider's ride offer used in UI preview & Offer Ride flows.
+/// A driver/rider's ride offer used in Explore, Offer Ride, and live DB results.
 class RideOfferPreview {
   final String id;
+  final int? backendRideId;
+  final int? backendDriverId;
   final String driverName;
   final String driverCollege;
   final double driverRating;
@@ -181,6 +189,8 @@ class RideOfferPreview {
 
   const RideOfferPreview({
     required this.id,
+    this.backendRideId,
+    this.backendDriverId,
     required this.driverName,
     required this.driverCollege,
     required this.driverRating,
@@ -207,6 +217,8 @@ class RideOfferPreview {
   }) {
     return RideOfferPreview(
       id: id,
+      backendRideId: backendRideId,
+      backendDriverId: backendDriverId,
       driverName: driverName,
       driverCollege: driverCollege,
       driverRating: driverRating,
@@ -251,6 +263,8 @@ class RideSearchQuery {
 
 /// Ranked matching result combining a [RideOfferPreview] with passenger-specific metrics.
 class RideMatchPreview {
+  final int? backendRequestId;
+  final int? backendMatchId;
   final RideOfferPreview ride;
   final CampusStop passengerPickup;
   final CampusStop passengerDropoff;
@@ -261,9 +275,13 @@ class RideMatchPreview {
   final DateTime estimatedArrivalTime;
   final double detourKm;
   final List<String> matchReasons;
+  final List<String> optimizedStops;
+  final String explanation;
   final double co2SavedKg;
 
   const RideMatchPreview({
+    this.backendRequestId,
+    this.backendMatchId,
     required this.ride,
     required this.passengerPickup,
     required this.passengerDropoff,
@@ -274,6 +292,8 @@ class RideMatchPreview {
     required this.estimatedArrivalTime,
     required this.detourKm,
     required this.matchReasons,
+    this.optimizedStops = const [],
+    this.explanation = '',
     required this.co2SavedKg,
   });
 }
@@ -295,31 +315,56 @@ enum JourneyRole {
 /// A user's booked or offered ride entry shown in My Rides and Confirmation.
 class JourneyRecord {
   final String id;
+  final int? backendRideId;
+  final int? backendRequestId;
+  final int? backendMatchId;
   final String bookingCode;
   final JourneyRole role;
   final JourneyStatus status;
+  final bool isRejected;
   final RideMatchPreview match;
   final DateTime createdAt;
+  final List<DriverJoinRequestView> incomingRequests;
+  final List<User> confirmedPassengers;
+  final MultiPassengerPlan? multiPassengerPlan;
 
   const JourneyRecord({
     required this.id,
+    this.backendRideId,
+    this.backendRequestId,
+    this.backendMatchId,
     required this.bookingCode,
     required this.role,
     required this.status,
+    this.isRejected = false,
     required this.match,
     required this.createdAt,
+    this.incomingRequests = const [],
+    this.confirmedPassengers = const [],
+    this.multiPassengerPlan,
   });
 
   JourneyRecord copyWith({
     JourneyStatus? status,
+    bool? isRejected,
+    List<DriverJoinRequestView>? incomingRequests,
+    List<User>? confirmedPassengers,
+    MultiPassengerPlan? multiPassengerPlan,
   }) {
     return JourneyRecord(
       id: id,
+      backendRideId: backendRideId,
+      backendRequestId: backendRequestId,
+      backendMatchId: backendMatchId,
       bookingCode: bookingCode,
       role: role,
       status: status ?? this.status,
+      isRejected: isRejected ?? this.isRejected,
       match: match,
       createdAt: createdAt,
+      incomingRequests: incomingRequests ?? this.incomingRequests,
+      confirmedPassengers: confirmedPassengers ?? this.confirmedPassengers,
+      multiPassengerPlan: multiPassengerPlan ?? this.multiPassengerPlan,
     );
   }
 }

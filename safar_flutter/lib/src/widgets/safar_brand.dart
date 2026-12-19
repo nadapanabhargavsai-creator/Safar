@@ -83,6 +83,48 @@ class PreviewModeBadge extends StatelessWidget {
   }
 }
 
+/// Emerald badge indicating live Serverpod + PostgreSQL backend data.
+class LiveBackendBadge extends StatelessWidget {
+  final String label;
+  final IconData icon;
+
+  const LiveBackendBadge({
+    super.key,
+    this.label = 'LIVE SERVERPOD',
+    this.icon = Icons.cloud_done_outlined,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: SafarColors.emeraldSoft.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: SafarColors.emeraldBright.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: SafarColors.emeraldBright),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              color: SafarColors.emeraldBright,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Section header with optional trailing action.
 class SafarSectionHeader extends StatelessWidget {
   final String title;

@@ -24,17 +24,22 @@ class RideConfirmationScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final match = journey.match;
     final ride = match.ride;
+    final isConfirmed = journey.status == JourneyStatus.upcoming;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Ride Confirmed',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          isConfirmed ? 'Ride Confirmed' : 'Request Sent',
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
-        actions: const [
+        actions: [
           Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: Center(child: PreviewModeBadge(label: 'UI PREVIEW')),
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: LiveBackendBadge(
+                label: isConfirmed ? 'CONFIRMED' : 'PENDING DRIVER',
+              ),
+            ),
           ),
         ],
       ),
@@ -48,8 +53,12 @@ class RideConfirmationScreen extends StatelessWidget {
               Center(
                 child: MatchSuccessAnimation(
                   size: 68,
-                  title: 'Your seat is reserved!',
-                  subtitle: 'Booking Reference • ${journey.bookingCode}',
+                  title: isConfirmed
+                      ? 'Your seat is reserved!'
+                      : 'Join request sent to driver!',
+                  subtitle: isConfirmed
+                      ? 'Booking Reference • ${journey.bookingCode}'
+                      : 'Reference • ${journey.bookingCode} • Awaiting driver approval',
                 ),
               ),
               const SizedBox(height: 18),

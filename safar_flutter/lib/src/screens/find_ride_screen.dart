@@ -5,6 +5,7 @@ import '../animations/animated_ride_button.dart';
 import '../animations/safar_motion.dart';
 import '../data/preview_data.dart';
 import '../models/safar_models.dart';
+import '../services/safar_backend_client.dart';
 import '../state/safar_app_state.dart';
 import '../theme/safar_theme.dart';
 import '../widgets/location_picker_field.dart';
@@ -29,6 +30,8 @@ class _FindRideScreenState extends State<FindRideScreen> {
   int _flexibilityMinutes = 30;
   int _passengers = 1;
   VehicleCategory? _vehicleFilter;
+  bool _searching = false;
+  String? _searchError;
 
   @override
   void initState() {
@@ -102,8 +105,10 @@ class _FindRideScreenState extends State<FindRideScreen> {
     });
   }
 
-  void _searchRides() {
-    if (_pickup.id == _destination.id) {
+  Future<void> _searchRides() async {
+    if (_pickup.id == _destination.id ||
+        _pickup.name.trim().toLowerCase() ==
+            _destination.name.trim().toLowerCase()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Choose a destination different from your pickup hub.'),
@@ -120,16 +125,38 @@ class _FindRideScreenState extends State<FindRideScreen> {
       passengers: _vehicleFilter == VehicleCategory.bike ? 1 : _passengers,
       vehicleFilter: _vehicleFilter,
     );
-    widget.appState.searchMatchingRides(query);
 
-    Navigator.of(context).push(
-      SafarPageRoute(
-        builder: (_) => MatchingResultsScreen(
-          appState: widget.appState,
-          query: query,
+    setState(() {
+      _searching = true;
+      _searchError = null;
+    });
+
+    try {
+      await widget.appState.searchMatchingRidesBackend(query);
+      if (!mounted) return;
+      setState(() => _searching = false);
+
+      await Navigator.of(context).push(
+        SafarPageRoute(
+          builder: (_) => MatchingResultsScreen(
+            appState: widget.appState,
+            query: query,
+          ),
         ),
-      ),
-    );
+      );
+    } on SafarApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _searching = false;
+        _searchError = e.message;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _searching = false;
+        _searchError = e.toString();
+      });
+    }
   }
 
   @override
@@ -149,7 +176,7 @@ class _FindRideScreenState extends State<FindRideScreen> {
             actions: const [
               Padding(
                 padding: EdgeInsets.only(right: 16),
-                child: Center(child: PreviewModeBadge(label: 'UI PREVIEW')),
+                child: Center(child: LiveBackendBadge(label: 'LIVE ENGINE')),
               ),
             ],
           ),
@@ -475,6 +502,27 @@ class _FindRideScreenState extends State<FindRideScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
+                    if (_searchError != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: SafarColors.coral.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: SafarColors.coral.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Text(
+                          _searchError!,
+                          style: const TextStyle(
+                            color: SafarColors.coral,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     AnimatedRideButton(
                       label: bikeOnly
                           ? 'Search Bike Pillion Rides'
@@ -482,6 +530,7 @@ class _FindRideScreenState extends State<FindRideScreen> {
                       icon: bikeOnly
                           ? Icons.two_wheeler_rounded
                           : Icons.directions_car_rounded,
+                      isLoading: _searching,
                       driveForwardOnTap: true,
                       onPressed: _searchRides,
                     ),

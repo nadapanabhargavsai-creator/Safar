@@ -9,6 +9,7 @@ import '../animations/safari_road_painter.dart';
 import '../data/preview_data.dart';
 import '../models/safar_models.dart';
 import '../services/location_service.dart';
+import '../services/safar_backend_client.dart';
 import '../state/safar_app_state.dart';
 import '../theme/safar_theme.dart';
 import '../widgets/location_picker_field.dart';
@@ -37,6 +38,8 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
 
   VehicleCategory _vehicleCategory = VehicleCategory.car;
   bool _helmetProvided = true;
+  bool _publishing = false;
+  String? _publishError;
 
   late final TextEditingController _vehicleModelController;
   late final TextEditingController _vehicleColorController;
@@ -154,8 +157,10 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
     });
   }
 
-  void _publishOffer() {
-    if (_pickup.id == _destination.id) {
+  Future<void> _publishOffer() async {
+    if (_pickup.id == _destination.id ||
+        _pickup.name.trim().toLowerCase() ==
+            _destination.name.trim().toLowerCase()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Pickup and destination must be different hubs.'),
@@ -165,50 +170,74 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
     }
 
     final model = _vehicleModelController.text.trim();
-    final plate = _vehiclePlateController.text.trim();
-    if (model.isEmpty || plate.isEmpty) {
+    final plate = _vehiclePlateController.text.trim().toUpperCase();
+    if (model.length < 2 || plate.length < 4) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Enter your vehicle model and license plate.'),
+          content: Text(
+            'Enter a valid vehicle model and registration plate (4+ chars).',
+          ),
         ),
       );
       return;
     }
 
     final isBike = _vehicleCategory == VehicleCategory.bike;
-    final offer = widget.appState.publishRideOffer(
-      pickup: _pickup,
-      destination: _destination,
-      departureTime: _departureDateTime,
-      flexibilityMinutes: _flexibilityMinutes,
-      seats: isBike ? 1 : _availableSeats,
-      vehicle: VehicleInfo(
-        category: _vehicleCategory,
-        model: model,
-        color: _vehicleColorController.text.trim().isEmpty
-            ? 'Graphite'
-            : _vehicleColorController.text.trim(),
-        plateNumber: plate,
-        fuelType: 'Petrol',
-        totalSeats: isBike ? 2 : (_availableSeats + 1),
-        helmetProvided: isBike && _helmetProvided,
-      ),
-      maxDetourKm: _maxDetourKm,
-    );
+    setState(() {
+      _publishing = true;
+      _publishError = null;
+    });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '${_vehicleCategory.shortLabel} ride published (${offer.pickup.name} → ${offer.destination.name}) in UI Preview.',
+    try {
+      final offer = await widget.appState.publishRideOfferBackend(
+        pickup: _pickup,
+        destination: _destination,
+        departureTime: _departureDateTime,
+        flexibilityMinutes: _flexibilityMinutes,
+        seats: isBike ? 1 : _availableSeats,
+        vehicle: VehicleInfo(
+          backendVehicleId: widget.appState.profile.vehicle?.backendVehicleId,
+          category: _vehicleCategory,
+          model: model,
+          color: _vehicleColorController.text.trim().isEmpty
+              ? 'Graphite'
+              : _vehicleColorController.text.trim(),
+          plateNumber: plate,
+          fuelType: 'Petrol',
+          totalSeats: isBike ? 2 : (_availableSeats + 1),
+          helmetProvided: isBike && _helmetProvided,
         ),
-        action: SnackBarAction(
-          label: 'My Rides',
-          textColor: SafarColors.emeraldBright,
-          onPressed: () => widget.appState.setTabIndex(3),
+        maxDetourKm: _maxDetourKm,
+      );
+
+      if (!mounted) return;
+      setState(() => _publishing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${_vehicleCategory.shortLabel} ride published (${offer.pickup.name} → ${offer.destination.name}).',
+          ),
+          action: SnackBarAction(
+            label: 'My Rides',
+            textColor: SafarColors.emeraldBright,
+            onPressed: () => widget.appState.setTabIndex(3),
+          ),
         ),
-      ),
-    );
-    widget.appState.setTabIndex(3);
+      );
+      widget.appState.setTabIndex(3);
+    } on SafarApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _publishing = false;
+        _publishError = e.message;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _publishing = false;
+        _publishError = e.toString();
+      });
+    }
   }
 
   @override
@@ -251,7 +280,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
             actions: const [
               Padding(
                 padding: EdgeInsets.only(right: 16),
-                child: Center(child: PreviewModeBadge(label: 'UI PREVIEW')),
+                child: Center(child: LiveBackendBadge(label: 'LIVE DB')),
               ),
             ],
           ),
@@ -669,7 +698,27 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
-
+                    if (_publishError != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: SafarColors.coral.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: SafarColors.coral.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Text(
+                          _publishError!,
+                          style: const TextStyle(
+                            color: SafarColors.coral,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     AnimatedRideButton(
                       label: isBike
                           ? 'Publish Bike Pillion Ride'
@@ -677,6 +726,7 @@ class _OfferRideScreenState extends State<OfferRideScreen> {
                       icon: isBike
                           ? Icons.two_wheeler_rounded
                           : Icons.rocket_launch_rounded,
+                      isLoading: _publishing,
                       driveForwardOnTap: true,
                       onPressed: _publishOffer,
                     ),

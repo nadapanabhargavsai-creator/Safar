@@ -171,4 +171,97 @@ class PassengerEndpoint extends Endpoint {
     session.log('Cancelled passenger request id=$requestId');
     return cancelled;
   }
+
+  /// Returns passenger-scoped journeys owned by the caller, containing only
+  /// their own request, latest match status, assigned driver/vehicle, and
+  /// stops relevant to them.
+  Future<List<PassengerJourneyView>> getMyPassengerJourneys(
+    Session session,
+  ) async {
+    final callerId = SafarAuthService.requireUserId(session);
+    final requests = await PassengerRequest.db.find(
+      session,
+      where: (t) => t.passengerId.equals(callerId),
+      orderBy: (t) => t.createdAt.desc(),
+    );
+    if (requests.isEmpty) return const [];
+
+    final reqIds = requests.map((r) => r.id!).toSet();
+    final allMatches = await RideMatch.db.find(
+      session,
+      where: (t) => t.passengerRequestId.inSet(reqIds),
+      orderBy: (t) => t.createdAt.desc(),
+    );
+
+    final matchesByReqId = <int, List<RideMatch>>{};
+    for (final m in allMatches) {
+      final rid = m.passengerRequestId;
+      if (rid == null) continue;
+      matchesByReqId.putIfAbsent(rid, () => []).add(m);
+    }
+
+    final rideIds = allMatches.map((m) => m.rideId).toSet();
+    final rides = rideIds.isEmpty
+        ? <Ride>[]
+        : await Ride.db.find(session, where: (t) => t.id.inSet(rideIds));
+    final ridesById = {for (final r in rides) r.id!: r};
+
+    final driverIds = rides.map((r) => r.driverId).toSet();
+    final vehicleIds = rides.map((r) => r.vehicleId).toSet();
+    final drivers = driverIds.isEmpty
+        ? <User>[]
+        : await User.db.find(session, where: (t) => t.id.inSet(driverIds));
+    final vehicles = vehicleIds.isEmpty
+        ? <Vehicle>[]
+        : await Vehicle.db.find(session, where: (t) => t.id.inSet(vehicleIds));
+    final driversById = {for (final d in drivers) d.id!: d};
+    final vehiclesById = {for (final v in vehicles) v.id!: v};
+
+    final journeys = <PassengerJourneyView>[];
+    for (final req in requests) {
+      final reqMatches = matchesByReqId[req.id!] ?? const <RideMatch>[];
+      if (reqMatches.isEmpty) {
+        journeys.add(
+          PassengerJourneyView(
+            passengerRequest: req,
+            stops: const [],
+          ),
+        );
+        continue;
+      }
+
+      // Show each join attempt (accepted/pending/rejected/cancelled) so
+      // passengers see rejections and confirmations clearly, while scoping
+      // stops strictly to the driver route endpoints and caller's own stops.
+      for (final match in reqMatches) {
+        final ride = ridesById[match.rideId];
+        final driver = ride != null ? driversById[ride.driverId] : null;
+        final vehicle = ride != null ? vehiclesById[ride.vehicleId] : null;
+
+        final allStops = ride == null
+            ? const <RideStop>[]
+            : await RideStop.db.find(
+                session,
+                where: (t) => t.rideId.equals(ride.id!),
+                orderBy: (t) => t.stopSequence,
+              );
+        final relevantStops = allStops
+            .where((s) => s.passengerId == null || s.passengerId == callerId)
+            .toList();
+
+        journeys.add(
+          PassengerJourneyView(
+            passengerRequest: req,
+            match: match,
+            ride: ride,
+            driver: driver,
+            vehicle: vehicle,
+            stops: relevantStops,
+          ),
+        );
+      }
+    }
+
+    return journeys;
+  }
 }

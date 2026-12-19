@@ -4,6 +4,7 @@ import '../generated/protocol.dart';
 import '../services/auth_service.dart';
 import '../services/matching_engine.dart';
 import '../services/ride_stop_service.dart';
+import '../services/validation_service.dart';
 
 /// Manages passenger join requests, driver accept/reject decisions with atomic
 /// capacity validation, and confirmed passenger lookups.
@@ -72,24 +73,43 @@ class RideMatchEndpoint extends Endpoint {
       );
     }
 
-    final existingMatch = await RideMatch.db.findFirstRow(
+    final existingMatches = await RideMatch.db.find(
       session,
       where: (t) =>
           t.rideId.equals(rideId) &
-          t.passengerRequestId.equals(passengerRequestId) &
           (t.status.equals(RideMatchStatus.pending) |
               t.status.equals(RideMatchStatus.accepted)),
     );
-    if (existingMatch != null) {
+    final duplicateForUser = existingMatches.any(
+      (m) =>
+          m.passengerRequestId == passengerRequestId ||
+          m.passengerIds.contains(callerId),
+    );
+    if (duplicateForUser) {
       throw SafarException(
         code: 'CONFLICT',
-        message: 'A join request for this ride is already active.',
+        message: 'You already have an active join request or confirmed seat on this ride.',
       );
     }
+
+    final vehicle = await Vehicle.db.findById(session, ride.vehicleId);
+    final isTwoWheeler = vehicle != null &&
+        SafarValidation.isTwoWheelerType(vehicle.vehicleType);
+    final driver = await User.db.findById(session, ride.driverId);
+    final passenger = await User.db.findById(session, request.passengerId);
 
     final compatibility = SafarMatchingEngine.calculateCompatibility(
       ride: ride,
       request: request,
+      isTwoWheeler: isTwoWheeler,
+      preferences: MatchPreferenceContext(
+        driverCollege: driver?.college,
+        driverRating: driver?.rating ?? 5.0,
+        driverVerified: driver?.verificationStatus == VerificationStatus.verified,
+        passengerCollege: passenger?.college,
+        passengerVerified:
+            passenger?.verificationStatus == VerificationStatus.verified,
+      ),
     );
     if (!compatibility.suitable) {
       throw SafarException(
@@ -101,6 +121,7 @@ class RideMatchEndpoint extends Endpoint {
     final optimized = SafarMatchingEngine.optimizeSharedRoute(
       ride: ride,
       requests: [request],
+      isTwoWheeler: isTwoWheeler,
     );
 
     final match = await session.db.transaction((transaction) async {
@@ -362,5 +383,96 @@ class RideMatchEndpoint extends Endpoint {
       where: (t) => t.id.inSet(passengerIds),
       orderBy: (t) => t.name,
     );
+  }
+
+  /// Allows the requesting passenger to cancel their own pending or accepted
+  /// join request, restoring ride seats if previously accepted.
+  Future<RideMatch> cancelJoinRequest(Session session, int matchId) async {
+    final cancelled = await session.db.transaction((transaction) async {
+      final match = await RideMatch.db.findFirstRow(
+        session,
+        where: (t) => t.id.equals(matchId),
+        transaction: transaction,
+        lockMode: LockMode.forUpdate,
+      );
+      if (match == null) {
+        throw SafarException(
+          code: 'NOT_FOUND',
+          message: 'Join request not found.',
+        );
+      }
+
+      final callerId = SafarAuthService.requireUserId(session);
+      if (!match.passengerIds.contains(callerId)) {
+        throw SafarException(
+          code: 'FORBIDDEN',
+          message: 'You can only cancel your own join request.',
+        );
+      }
+
+      if (match.status == RideMatchStatus.cancelled ||
+          match.status == RideMatchStatus.rejected) {
+        return match;
+      }
+
+      final wasAccepted = match.status == RideMatchStatus.accepted;
+      final updatedMatch = await RideMatch.db.updateRow(
+        session,
+        match.copyWith(status: RideMatchStatus.cancelled),
+        transaction: transaction,
+      );
+
+      var seatsToRestore = match.passengerIds.isEmpty ? 1 : match.passengerIds.length;
+      if (match.passengerRequestId != null) {
+        final req = await PassengerRequest.db.findFirstRow(
+          session,
+          where: (t) => t.id.equals(match.passengerRequestId!),
+          transaction: transaction,
+          lockMode: LockMode.forUpdate,
+        );
+        if (req != null) {
+          seatsToRestore = req.passengerCount;
+          if (req.status != PassengerRequestStatus.cancelled) {
+            await PassengerRequest.db.updateRow(
+              session,
+              req.copyWith(status: PassengerRequestStatus.cancelled),
+              transaction: transaction,
+            );
+          }
+        }
+      }
+
+      if (wasAccepted) {
+        final ride = await Ride.db.findFirstRow(
+          session,
+          where: (t) => t.id.equals(match.rideId),
+          transaction: transaction,
+          lockMode: LockMode.forUpdate,
+        );
+        if (ride != null &&
+            ride.status != RideStatus.cancelled &&
+            ride.status != RideStatus.completed) {
+          final restored = ride.availableSeats + seatsToRestore;
+          final updatedRide = await Ride.db.updateRow(
+            session,
+            ride.copyWith(
+              availableSeats: restored,
+              status: restored > 0 ? RideStatus.active : ride.status,
+            ),
+            transaction: transaction,
+          );
+          await RideStopService.rebuildStops(
+            session,
+            updatedRide,
+            transaction: transaction,
+          );
+        }
+      }
+
+      return updatedMatch;
+    });
+
+    session.log('Cancelled join request matchId=$matchId.');
+    return cancelled;
   }
 }

@@ -1,0 +1,9 @@
+### Complete driver-owned ride overview including requests, stops, and optimization plan.
+class: DriverRideSummary
+fields:
+  ride: Ride
+  vehicle: Vehicle
+  stops: List<RideStop>
+  incomingRequests: List<DriverJoinRequestView>
+  confirmedPassengers: List<User>
+  multiPassengerPlan: MultiPassengerPlan?

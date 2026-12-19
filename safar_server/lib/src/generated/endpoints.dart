@@ -13,6 +13,7 @@
 import 'package:safar_server/src/generated/passenger_request_status.dart'
     as _ieuwtcbt;
 import 'package:serverpod/serverpod.dart' as _is;
+import '../endpoints/demo_endpoint.dart' as _irow5ity;
 import '../endpoints/matching_endpoint.dart' as _ixatf4tg;
 import '../endpoints/passenger_endpoint.dart' as _i5up2y0u;
 import '../endpoints/ride_endpoint.dart' as _irslfrr6;
@@ -31,6 +32,12 @@ class Endpoints extends _is.EndpointDispatch {
   @override
   void initializeOwnEndpoints(_is.Server server) {
     var endpoints = <String, _is.Endpoint>{
+      'demo': _irow5ity.DemoEndpoint()
+        ..initialize(
+          server,
+          'demo',
+          null,
+        ),
       'matching': _ixatf4tg.MatchingEndpoint()
         ..initialize(
           server,
@@ -80,6 +87,32 @@ class Endpoints extends _is.EndpointDispatch {
           null,
         ),
     };
+    connectors['demo'] = _is.EndpointConnector(
+      name: 'demo',
+      endpoint: endpoints['demo']!,
+      methodConnectors: {
+        'seedHyderabadRides': _is.MethodConnector(
+          name: 'seedHyderabadRides',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['demo'] as _irow5ity.DemoEndpoint)
+                  .seedHyderabadRides(session),
+        ),
+        'enterHyderabadDemoMode': _is.MethodConnector(
+          name: 'enterHyderabadDemoMode',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['demo'] as _irow5ity.DemoEndpoint)
+                  .enterHyderabadDemoMode(session),
+        ),
+      },
+    );
     connectors['matching'] = _is.EndpointConnector(
       name: 'matching',
       endpoint: endpoints['matching']!,
@@ -282,6 +315,16 @@ class Endpoints extends _is.EndpointDispatch {
                     session,
                     params['requestId'],
                   ),
+        ),
+        'getMyPassengerJourneys': _is.MethodConnector(
+          name: 'getMyPassengerJourneys',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['passenger'] as _i5up2y0u.PassengerEndpoint)
+                  .getMyPassengerJourneys(session),
         ),
       },
     );
@@ -492,6 +535,66 @@ class Endpoints extends _is.EndpointDispatch {
                     params['rideId'],
                   ),
         ),
+        'completeRide': _is.MethodConnector(
+          name: 'completeRide',
+          params: {
+            'rideId': _is.ParameterDescription(
+              name: 'rideId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['ride'] as _irslfrr6.RideEndpoint).completeRide(
+                    session,
+                    params['rideId'],
+                  ),
+        ),
+        'getAvailableRideCards': _is.MethodConnector(
+          name: 'getAvailableRideCards',
+          params: {
+            'pickupFilter': _is.ParameterDescription(
+              name: 'pickupFilter',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'destinationFilter': _is.ParameterDescription(
+              name: 'destinationFilter',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'minSeats': _is.ParameterDescription(
+              name: 'minSeats',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['ride'] as _irslfrr6.RideEndpoint)
+                  .getAvailableRideCards(
+                    session,
+                    pickupFilter: params['pickupFilter'],
+                    destinationFilter: params['destinationFilter'],
+                    minSeats: params['minSeats'],
+                  ),
+        ),
+        'getMyDriverRides': _is.MethodConnector(
+          name: 'getMyDriverRides',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['ride'] as _irslfrr6.RideEndpoint)
+                  .getMyDriverRides(session),
+        ),
       },
     );
     connectors['rideMatch'] = _is.EndpointConnector(
@@ -597,6 +700,25 @@ class Endpoints extends _is.EndpointDispatch {
                   .getConfirmedPassengers(
                     session,
                     params['rideId'],
+                  ),
+        ),
+        'cancelJoinRequest': _is.MethodConnector(
+          name: 'cancelJoinRequest',
+          params: {
+            'matchId': _is.ParameterDescription(
+              name: 'matchId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['rideMatch'] as _i3wnq68h.RideMatchEndpoint)
+                  .cancelJoinRequest(
+                    session,
+                    params['matchId'],
                   ),
         ),
       },

@@ -1,0 +1,9 @@
+### Passenger-scoped journey view containing only the passenger's own request, match, and ride details.
+class: PassengerJourneyView
+fields:
+  passengerRequest: PassengerRequest
+  match: RideMatch?
+  ride: Ride?
+  driver: User?
+  vehicle: Vehicle?
+  stops: List<RideStop>

@@ -410,5 +410,218 @@ void main() {
         );
       },
     );
+
+    test(
+      'end-to-end driver and passenger journey endpoints: dashboard, privacy, duplicate guard, reject, self-cancel, and complete',
+      () async {
+        final driverAuth = await endpoints.user.registerUser(
+          sessionBuilder,
+          'Riya Driver',
+          'riya.driver@jntuh.ac.in',
+          'JNTUH Hyderabad',
+          'driverpass1',
+        );
+        final p1Auth = await endpoints.user.registerUser(
+          sessionBuilder,
+          'Arjun Passenger',
+          'arjun.p@jntuh.ac.in',
+          'JNTUH Hyderabad',
+          'passpass1',
+        );
+        final p2Auth = await endpoints.user.registerUser(
+          sessionBuilder,
+          'Sneha Passenger',
+          'sneha.p@iiit.ac.in',
+          'IIIT Hyderabad',
+          'passpass2',
+        );
+
+        final driverSession = asUser(driverAuth.user.id!);
+        final p1Session = asUser(p1Auth.user.id!);
+        final p2Session = asUser(p2Auth.user.id!);
+
+        final car = await endpoints.vehicle.addVehicle(
+          driverSession,
+          'Car',
+          'Hyundai i20 Sportz',
+          'TS09EX4821',
+          4,
+        );
+        final ride = await endpoints.ride.createRide(
+          driverSession,
+          car.id!,
+          'Kukatpally (KPHB)',
+          'HITEC City (Madhapur)',
+          baseTime,
+          20,
+          2,
+          3.5,
+          pickupLat: 17.4948,
+          pickupLng: 78.3996,
+          destinationLat: 17.4435,
+          destinationLng: 78.3772,
+        );
+
+        // Explore cards expose driver/vehicle without leaking confirmedPassengers
+        final exploreCards = await endpoints.ride.getAvailableRideCards(
+          p1Session,
+          minSeats: 1,
+        );
+        expect(exploreCards.any((c) => c.ride.id == ride.id), isTrue);
+        expect(
+          exploreCards.firstWhere((c) => c.ride.id == ride.id).confirmedPassengers,
+          isEmpty,
+        );
+
+        // P1 searches and requests to join
+        final req1 = await endpoints.passenger.createPassengerRequest(
+          p1Session,
+          'JNTUH Kukatpally',
+          'HITEC City (Madhapur)',
+          baseTime.add(const Duration(minutes: 5)),
+          20,
+          1,
+          pickupLat: 17.4933,
+          pickupLng: 78.3914,
+          destinationLat: 17.4435,
+          destinationLng: 78.3772,
+        );
+        final match1 = await endpoints.rideMatch.requestToJoin(
+          p1Session,
+          ride.id!,
+          req1.id!,
+        );
+
+        // Duplicate request by same user on same ride (even with a second PassengerRequest) is blocked
+        final req1Dup = await endpoints.passenger.createPassengerRequest(
+          p1Session,
+          'JNTUH Kukatpally',
+          'HITEC City (Madhapur)',
+          baseTime,
+          20,
+          1,
+          pickupLat: 17.4933,
+          pickupLng: 78.3914,
+          destinationLat: 17.4435,
+          destinationLng: 78.3772,
+        );
+        await expectLater(
+          endpoints.rideMatch.requestToJoin(p1Session, ride.id!, req1Dup.id!),
+          throwsA(predicate<SafarException>((e) => e.code == 'CONFLICT')),
+        );
+
+        // P2 also requests to join
+        final req2 = await endpoints.passenger.createPassengerRequest(
+          p2Session,
+          'Kondapur',
+          'HITEC City (Madhapur)',
+          baseTime.add(const Duration(minutes: 8)),
+          20,
+          1,
+          pickupLat: 17.4622,
+          pickupLng: 78.3568,
+          destinationLat: 17.4435,
+          destinationLng: 78.3772,
+        );
+        final match2 = await endpoints.rideMatch.requestToJoin(
+          p2Session,
+          ride.id!,
+          req2.id!,
+        );
+
+        // Driver sees both incoming requests & proposed MultiPassengerPlan
+        final driverSummaries = await endpoints.ride.getMyDriverRides(
+          driverSession,
+        );
+        expect(driverSummaries.length, 1);
+        expect(driverSummaries.first.incomingRequests.length, 2);
+        expect(driverSummaries.first.multiPassengerPlan, isNotNull);
+
+        // Driver accepts P1 and rejects P2
+        await endpoints.rideMatch.acceptRequest(driverSession, match1.id!);
+        await endpoints.rideMatch.rejectRequest(driverSession, match2.id!);
+
+        final updatedDriverSummaries = await endpoints.ride.getMyDriverRides(
+          driverSession,
+        );
+        expect(updatedDriverSummaries.first.ride.availableSeats, 1);
+        expect(
+          updatedDriverSummaries.first.confirmedPassengers.map((u) => u.id),
+          [p1Auth.user.id],
+        );
+
+        // P1 sees ACCEPTED status and stops scoped strictly to P1 / driver endpoints
+        final p1Journeys = await endpoints.passenger.getMyPassengerJourneys(
+          p1Session,
+        );
+        expect(
+          p1Journeys.any(
+            (j) =>
+                j.match?.id == match1.id &&
+                j.match?.status == RideMatchStatus.accepted,
+          ),
+          isTrue,
+        );
+        final p1Stops = p1Journeys
+            .firstWhere((j) => j.match?.id == match1.id)
+            .stops;
+        expect(
+          p1Stops.every(
+            (s) => s.passengerId == null || s.passengerId == p1Auth.user.id,
+          ),
+          isTrue,
+        );
+
+        // P2 clearly sees REJECTED status in their My Rides
+        final p2Journeys = await endpoints.passenger.getMyPassengerJourneys(
+          p2Session,
+        );
+        expect(p2Journeys.first.match?.status, RideMatchStatus.rejected);
+
+        // P1 cancels own accepted join request -> seat restored cleanly to 2
+        await endpoints.rideMatch.cancelJoinRequest(p1Session, match1.id!);
+        final afterCancelSummaries = await endpoints.ride.getMyDriverRides(
+          driverSession,
+        );
+        expect(afterCancelSummaries.first.ride.availableSeats, 2);
+        expect(afterCancelSummaries.first.confirmedPassengers, isEmpty);
+
+        // Driver completes the ride
+        final completed = await endpoints.ride.completeRide(
+          driverSession,
+          ride.id!,
+        );
+        expect(completed.status, RideStatus.completed);
+      },
+    );
+
+    test(
+      'DemoEndpoint idempotently seeds Hyderabad Car & Bike rides and logs in demo student',
+      () async {
+        final demoAuth1 = await endpoints.demo.enterHyderabadDemoMode(
+          sessionBuilder,
+        );
+        final demoAuth2 = await endpoints.demo.enterHyderabadDemoMode(
+          sessionBuilder,
+        );
+        expect(demoAuth1.user.id, demoAuth2.user.id);
+        expect(demoAuth1.token, isNotEmpty);
+
+        final demoSession = asUser(demoAuth1.user.id!);
+        final cards = await endpoints.ride.getAvailableRideCards(
+          demoSession,
+          minSeats: 1,
+        );
+        expect(cards.length, greaterThanOrEqualTo(4));
+        expect(
+          cards.any((c) => c.vehicle.vehicleType.toLowerCase().contains('bike')),
+          isTrue,
+        );
+        expect(
+          cards.any((c) => c.ride.pickupLocation.contains('Kukatpally')),
+          isTrue,
+        );
+      },
+    );
   });
 }
