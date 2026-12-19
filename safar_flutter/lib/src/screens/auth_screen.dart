@@ -58,10 +58,25 @@ class _AuthScreenState extends State<AuthScreen> {
           password: _passwordController.text,
         );
       } else {
-        await widget.appState.loginWithBackend(
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
-        );
+        final email = _emailController.text.trim();
+        final password = _passwordController.text;
+        try {
+          await widget.appState.loginWithBackend(
+            email: email,
+            password: password,
+          );
+        } on SafarApiException catch (e) {
+          // If the sample student hasn't been seeded/migrated in this DB yet,
+          // bootstrap it via DEMO MODE so "Fill Sample Student Credentials" always works.
+          final isSampleStudent =
+              email.toLowerCase() == 'aarav.reddy@cmrec.ac.in' &&
+              password == 'safar2026';
+          if (isSampleStudent && e.code == 'UNAUTHORIZED') {
+            await widget.appState.enterDemoMode();
+          } else {
+            rethrow;
+          }
+        }
       }
       if (!mounted) return;
       setState(() => _submitting = false);
@@ -88,11 +103,11 @@ class _AuthScreenState extends State<AuthScreen> {
   void _fillDemoStudent() {
     setState(() {
       _authError = null;
-      _emailController.text = 'aarav.reddy@jntuh.ac.in';
+      _emailController.text = 'aarav.reddy@cmrec.ac.in';
       _passwordController.text = 'safar2026';
       if (_isRegister) {
         _nameController.text = 'Aarav Reddy';
-        _collegeController.text = 'JNTUH College of Engineering, Hyderabad';
+        _collegeController.text = 'CMR Engineering College (CMREC), Kandlakoya';
       }
     });
   }
@@ -269,7 +284,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                 textInputAction: TextInputAction.next,
                                 decoration: const InputDecoration(
                                   labelText: 'College / University',
-                                  hintText: 'e.g. National Institute of Tech',
+                                  hintText: 'e.g. CMR Engineering College (CMREC)',
                                   prefixIcon: Icon(LucideIcons.graduationCap, size: 18),
                                 ),
                                 validator: (value) {

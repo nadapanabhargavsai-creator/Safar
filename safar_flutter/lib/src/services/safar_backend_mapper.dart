@@ -55,6 +55,7 @@ class SafarBackendMapper {
       musicFriendly: previous?.musicFriendly ?? true,
       quietRide: previous?.quietRide ?? false,
       campusOnly: previous?.campusOnly ?? verified,
+      profileImage: user.profileImage,
       vehicle: primaryVehicle != null ? mapVehicle(primaryVehicle) : previous?.vehicle,
     );
   }

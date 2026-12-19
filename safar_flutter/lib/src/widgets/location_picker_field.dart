@@ -6,8 +6,38 @@ import '../data/preview_data.dart';
 import '../models/safar_models.dart';
 import '../theme/safar_theme.dart';
 
+/// Opens the reusable Google Maps-style Hyderabad location search sheet.
+/// Returns a selected [CampusStop], or `null` if dismissed.
+/// When [onClearSaved] is provided, a "Remove saved location" button is shown.
+Future<CampusStop?> showSafarLocationSearchSheet(
+  BuildContext context, {
+  required String title,
+  required List<CampusStop> availableStops,
+  String? subtitle,
+  CampusStop? currentSaved,
+  VoidCallback? onClearSaved,
+  Future<CampusStop?> Function()? onUseCurrentGps,
+}) {
+  return showModalBottomSheet<CampusStop>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: SafarColors.bgSurface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (ctx) => _LocationSearchSheet(
+      title: title,
+      subtitle: subtitle,
+      currentSaved: currentSaved,
+      availableStops: availableStops,
+      onClearSaved: onClearSaved,
+      onUseCurrentGps: onUseCurrentGps,
+    ),
+  );
+}
+
 /// Searchable Hyderabad location selector supporting preset hubs, extended
-/// Hyderabad localities (e.g. Kukatpally, Madhapur, Begumpet), GPS, and custom text.
+/// Hyderabad localities (e.g. Kukatpally, CMREC, Madhapur, Begumpet), GPS, and custom text.
 class SafarLocationField extends StatelessWidget {
   final String label;
   final CampusStop selected;
@@ -27,17 +57,10 @@ class SafarLocationField extends StatelessWidget {
   });
 
   Future<void> _openPicker(BuildContext context) async {
-    final picked = await showModalBottomSheet<CampusStop>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SafarColors.bgSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => _LocationSearchSheet(
-        title: label,
-        availableStops: availableStops,
-      ),
+    final picked = await showSafarLocationSearchSheet(
+      context,
+      title: 'Select $label (Hyderabad)',
+      availableStops: availableStops,
     );
     if (picked != null) {
       onSelected(picked);
@@ -71,11 +94,19 @@ class SafarLocationField extends StatelessWidget {
 
 class _LocationSearchSheet extends StatefulWidget {
   final String title;
+  final String? subtitle;
+  final CampusStop? currentSaved;
   final List<CampusStop> availableStops;
+  final VoidCallback? onClearSaved;
+  final Future<CampusStop?> Function()? onUseCurrentGps;
 
   const _LocationSearchSheet({
     required this.title,
+    this.subtitle,
+    this.currentSaved,
     required this.availableStops,
+    this.onClearSaved,
+    this.onUseCurrentGps,
   });
 
   @override
@@ -84,11 +115,41 @@ class _LocationSearchSheet extends StatefulWidget {
 
 class _LocationSearchSheetState extends State<_LocationSearchSheet> {
   final TextEditingController _queryController = TextEditingController();
+  bool _locating = false;
 
   @override
   void dispose() {
     _queryController.dispose();
     super.dispose();
+  }
+
+  Future<void> _useGps() async {
+    if (widget.onUseCurrentGps == null || _locating) return;
+    setState(() => _locating = true);
+    final stop = await widget.onUseCurrentGps!();
+    if (!mounted) return;
+    setState(() => _locating = false);
+    if (stop != null) {
+      Navigator.of(context).pop(stop);
+    }
+  }
+
+  IconData _iconForStop(CampusStop stop) {
+    if (stop.isCurrentGps) return LucideIcons.locateFixed;
+    final lower = '${stop.name} ${stop.area}'.toLowerCase();
+    if (lower.contains('cmr') ||
+        lower.contains('college') ||
+        lower.contains('university') ||
+        lower.contains('iiit') ||
+        lower.contains('cbit') ||
+        lower.contains('jntu') ||
+        lower.contains('bits')) {
+      return LucideIcons.graduationCap;
+    }
+    if (lower.contains('metro') || lower.contains('railway') || lower.contains('junction')) {
+      return LucideIcons.trainFront;
+    }
+    return LucideIcons.mapPin;
   }
 
   @override
@@ -108,7 +169,7 @@ class _LocationSearchSheetState extends State<_LocationSearchSheet> {
           bottom: MediaQuery.of(context).viewInsets.bottom + 16,
         ),
         child: SizedBox(
-          height: MediaQuery.of(context).size.height * 0.68,
+          height: MediaQuery.of(context).size.height * 0.72,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -123,14 +184,85 @@ class _LocationSearchSheetState extends State<_LocationSearchSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-              Text(
-                'Select ${widget.title} (Hyderabad)',
-                style: const TextStyle(
-                  color: SafarColors.textPrimary,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.title,
+                          style: const TextStyle(
+                            color: SafarColors.textPrimary,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (widget.subtitle != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            widget.subtitle!,
+                            style: const TextStyle(
+                              color: SafarColors.textSecondary,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (widget.currentSaved != null && widget.onClearSaved != null)
+                    TextButton.icon(
+                      onPressed: () {
+                        widget.onClearSaved!();
+                        Navigator.of(context).pop();
+                      },
+                      icon: const Icon(LucideIcons.trash2, size: 15),
+                      label: const Text('Remove'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: SafarColors.coral,
+                      ),
+                    ),
+                ],
               ),
+              if (widget.currentSaved != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: SafarColors.emeraldSoft,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: SafarColors.emerald.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        LucideIcons.bookmarkCheck,
+                        size: 16,
+                        color: SafarColors.emerald,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Currently saved: ${widget.currentSaved!.name}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: SafarColors.emerald,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               TextField(
                 controller: _queryController,
@@ -138,20 +270,61 @@ class _LocationSearchSheetState extends State<_LocationSearchSheet> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   hintText:
-                      'Search Kukatpally, JNTUH, HITEC City, Gachibowli...',
-                  prefixIcon: const Icon(Icons.search_rounded),
+                      'Search Kukatpally, CMREC, HITEC City, Gachibowli...',
+                  prefixIcon: const Icon(LucideIcons.search, size: 18),
                   suffixIcon: query.isNotEmpty
                       ? IconButton(
                           onPressed: () {
                             _queryController.clear();
                             setState(() {});
                           },
-                          icon: const Icon(Icons.close_rounded),
+                          icon: const Icon(LucideIcons.x, size: 16),
                         )
                       : null,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
+              if (widget.onUseCurrentGps != null && query.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: const BorderSide(color: SafarColors.borderSubtle),
+                    ),
+                    tileColor: SafarColors.bgDeep,
+                    leading: _locating
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: SafarColors.userLocationBlue,
+                            ),
+                          )
+                        : const Icon(
+                            LucideIcons.locateFixed,
+                            size: 18,
+                            color: SafarColors.userLocationBlue,
+                          ),
+                    title: const Text(
+                      'Use current GPS location',
+                      style: TextStyle(
+                        color: SafarColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Detect your position and save it',
+                      style: TextStyle(
+                        color: SafarColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                    onTap: _useGps,
+                  ),
+                ),
               if (query.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -164,7 +337,8 @@ class _LocationSearchSheetState extends State<_LocationSearchSheet> {
                     ),
                     tileColor: SafarColors.emeraldSoft,
                     leading: const Icon(
-                      Icons.add_location_alt_rounded,
+                      LucideIcons.mapPinPlus,
+                      size: 18,
                       color: SafarColors.emeraldBright,
                     ),
                     title: Text(
@@ -209,11 +383,10 @@ class _LocationSearchSheetState extends State<_LocationSearchSheet> {
                           final stop = results[index];
                           return ListTile(
                             leading: Icon(
-                              stop.isCurrentGps
-                                  ? Icons.my_location_rounded
-                                  : Icons.location_on_outlined,
+                              _iconForStop(stop),
+                              size: 18,
                               color: stop.isCurrentGps
-                                  ? SafarColors.sky
+                                  ? SafarColors.userLocationBlue
                                   : SafarColors.emeraldBright,
                             ),
                             title: Text(

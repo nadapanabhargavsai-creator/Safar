@@ -11,6 +11,7 @@ import '../services/location_service.dart';
 import '../services/safar_backend_client.dart';
 import '../state/safar_app_state.dart';
 import '../theme/safar_theme.dart';
+import '../widgets/location_picker_field.dart';
 import '../widgets/route_map_canvas.dart';
 import '../widgets/safar_brand.dart';
 import '../widgets/safar_cards.dart';
@@ -33,13 +34,16 @@ class ExploreScreen extends StatefulWidget {
 
 class _ExploreScreenState extends State<ExploreScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   _RideModeFilter _modeFilter = _RideModeFilter.all;
-  String? _quickPick; // 'Home' | 'College' | null
+  String? _quickPick; // 'Home' | 'College' | 'Work' | null
   CampusStop? _selectedStop;
+  bool _showSuggestions = false;
 
   @override
   void initState() {
     super.initState();
+    _searchFocusNode.addListener(_onSearchFocusChanged);
     final isTest =
         WidgetsBinding.instance.runtimeType.toString().contains('Test');
     if (!isTest && widget.appState.currentLocationStop == null) {
@@ -49,8 +53,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
+  void _onSearchFocusChanged() {
+    if (!mounted) return;
+    if (!_searchFocusNode.hasFocus && _showSuggestions) {
+      setState(() => _showSuggestions = false);
+    }
+  }
+
   @override
   void dispose() {
+    _searchFocusNode.removeListener(_onSearchFocusChanged);
+    _searchFocusNode.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -124,20 +137,128 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
-  void _toggleQuickPick(String label) {
+  Future<void> _toggleQuickPick(String label) async {
+    final saved = widget.appState.savedPlace(label);
+    if (saved == null) {
+      await _configureSavedPlace(label);
+      return;
+    }
+
     setState(() {
+      _showSuggestions = false;
       if (_quickPick == label) {
         _quickPick = null;
+        _selectedStop = null;
         _searchController.clear();
       } else {
         _quickPick = label;
-        if (label == 'Home') {
-          _searchController.text = 'Kukatpally';
-        } else {
-          _searchController.text = 'JNTUH';
-        }
+        _selectedStop = saved;
+        _searchController.text = saved.name;
       }
     });
+    _searchFocusNode.unfocus();
+  }
+
+  Future<void> _configureSavedPlace(String label) async {
+    final existing = widget.appState.savedPlace(label);
+    final chosen = await showSafarLocationSearchSheet(
+      context,
+      title: existing == null ? 'Set $label Location' : 'Edit $label Location',
+      subtitle: 'Search any Hyderabad locality or use GPS to save as $label.',
+      currentSaved: existing,
+      availableStops: widget.appState.availableStops,
+      onClearSaved: existing == null
+          ? null
+          : () {
+              widget.appState.clearSavedPlace(label);
+              if (_quickPick == label) {
+                setState(() {
+                  _quickPick = null;
+                  _selectedStop = null;
+                  _searchController.clear();
+                });
+              }
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Removed saved $label location.')),
+              );
+            },
+      onUseCurrentGps: () async {
+        final res = await widget.appState.refreshUserLocation();
+        if (res.granted && widget.appState.currentLocationStop != null) {
+          return widget.appState.currentLocationStop;
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(res.message)),
+          );
+        }
+        return null;
+      },
+    );
+
+    if (chosen == null || !mounted) return;
+    widget.appState.setSavedPlace(label, chosen);
+    final stored = widget.appState.savedPlace(label) ?? chosen;
+    setState(() {
+      _quickPick = label;
+      _selectedStop = stored;
+      _searchController.text = stored.name;
+      _showSuggestions = false;
+    });
+    _searchFocusNode.unfocus();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Saved "${stored.name}" as $label.'),
+      ),
+    );
+  }
+
+  void _selectAutocompleteStop(CampusStop stop) {
+    setState(() {
+      _selectedStop = stop;
+      _quickPick = null;
+      _searchController.text = stop.name;
+      _searchController.selection = TextSelection.fromPosition(
+        TextPosition(offset: stop.name.length),
+      );
+      _showSuggestions = false;
+    });
+    _searchFocusNode.unfocus();
+  }
+
+  void _saveStopAs(CampusStop stop, String label) {
+    widget.appState.setSavedPlace(label, stop);
+    final stored = widget.appState.savedPlace(label) ?? stop;
+    setState(() {
+      _quickPick = label;
+      _selectedStop = stored;
+      _searchController.text = stored.name;
+      _showSuggestions = false;
+    });
+    _searchFocusNode.unfocus();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Saved "${stored.name}" as $label.')),
+    );
+  }
+
+  IconData _iconForPlace(CampusStop stop) {
+    final lower = '${stop.name} ${stop.area}'.toLowerCase();
+    if (stop.isCurrentGps) return LucideIcons.locateFixed;
+    if (lower.contains('cmr') ||
+        lower.contains('college') ||
+        lower.contains('university') ||
+        lower.contains('iiit') ||
+        lower.contains('cbit') ||
+        lower.contains('jntu') ||
+        lower.contains('bits')) {
+      return LucideIcons.graduationCap;
+    }
+    if (lower.contains('metro') ||
+        lower.contains('railway') ||
+        lower.contains('junction')) {
+      return LucideIcons.trainFront;
+    }
+    return LucideIcons.mapPin;
   }
 
   List<RideMatchPreview> _filteredRides(List<RideOfferPreview> offers) {
@@ -145,7 +266,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final gpsStop = widget.appState.currentLocationStop;
 
     CampusStop? searchedLocationStop;
-    if (queryText.length >= 3) {
+    if (_selectedStop != null && !_selectedStop!.isCurrentGps) {
+      searchedLocationStop = _selectedStop;
+    } else if (queryText.length >= 3) {
       final matches = SafarPreviewData.searchLocations(
         queryText,
         widget.appState.availableStops,
@@ -164,14 +287,24 @@ class _ExploreScreenState extends State<ExploreScreen> {
       if (offer.availableSeats <= 0) return false;
 
       if (_selectedStop != null && !_selectedStop!.isCurrentGps) {
-        final touchesStop =
-            offer.pickup.id == _selectedStop!.id ||
-            offer.destination.id == _selectedStop!.id ||
-            offer.waypoints.any((w) => w.id == _selectedStop!.id);
+        final stopsOnRide = [
+          offer.pickup,
+          ...offer.waypoints,
+          offer.destination,
+        ];
+        final touchesStop = stopsOnRide.any(
+          (s) =>
+              s.id == _selectedStop!.id ||
+              SafarLocationService.haversineKm(
+                    s.latitude,
+                    s.longitude,
+                    _selectedStop!.latitude,
+                    _selectedStop!.longitude,
+                  ) <=
+                  3.5,
+        );
         if (!touchesStop) return false;
-      }
-
-      if (queryText.isNotEmpty) {
+      } else if (queryText.isNotEmpty) {
         final matchesText =
             offer.pickup.name.toLowerCase().contains(queryText) ||
             offer.pickup.area.toLowerCase().contains(queryText) ||
@@ -387,19 +520,204 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  Widget _buildAutocompleteDropdown(String rawQuery) {
+    final trimmed = rawQuery.trim();
+    final suggestions = SafarPreviewData.searchLocations(
+      trimmed,
+      widget.appState.availableStops,
+    ).take(6).toList();
+
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      constraints: const BoxConstraints(maxHeight: 240),
+      decoration: BoxDecoration(
+        color: SafarColors.bgSurface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: SafarColors.borderStrong),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x55000000),
+            blurRadius: 14,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: ListView(
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          children: [
+            ...suggestions.map(
+              (stop) => InkWell(
+                onTap: () => _selectAutocompleteStop(stop),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _iconForPlace(stop),
+                        size: 16,
+                        color: SafarColors.emeraldBright,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              stop.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: SafarColors.textPrimary,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              stop.area,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: SafarColors.textSecondary,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Save location',
+                        color: SafarColors.bgElevated,
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(
+                          LucideIcons.bookmarkPlus,
+                          size: 16,
+                          color: SafarColors.textMuted,
+                        ),
+                        onSelected: (label) => _saveStopAs(stop, label),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'Home',
+                            child: Row(
+                              children: [
+                                Icon(LucideIcons.home, size: 15),
+                                SizedBox(width: 8),
+                                Text('Save as Home'),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'College',
+                            child: Row(
+                              children: [
+                                Icon(LucideIcons.graduationCap, size: 15),
+                                SizedBox(width: 8),
+                                Text('Save as College'),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'Work',
+                            child: Row(
+                              children: [
+                                Icon(LucideIcons.briefcase, size: 15),
+                                SizedBox(width: 8),
+                                Text('Save as Work'),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (trimmed.isNotEmpty) ...[
+              if (suggestions.isNotEmpty)
+                const Divider(height: 1, color: SafarColors.borderSubtle),
+              InkWell(
+                onTap: () {
+                  final custom = SafarPreviewData.resolveLocationInput(
+                    trimmed,
+                    widget.appState.availableStops,
+                  );
+                  _selectAutocompleteStop(custom);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        LucideIcons.mapPinPlus,
+                        size: 16,
+                        color: SafarColors.emerald,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Use "$trimmed" (Hyderabad)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: SafarColors.emeraldBright,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSearchControls(int activeCommutersTotal) {
+    final homeSaved = widget.appState.savedPlace('Home');
+    final collegeSaved = widget.appState.savedPlace('College');
+    final workSaved = widget.appState.savedPlace('Work');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
           controller: _searchController,
-          onChanged: (_) {
-            if (_quickPick != null) _quickPick = null;
-            setState(() {});
+          focusNode: _searchFocusNode,
+          onChanged: (value) {
+            setState(() {
+              _quickPick = null;
+              _selectedStop = null;
+              _showSuggestions = value.trim().isNotEmpty;
+            });
           },
-          onSubmitted: (_) => setState(() {}),
+          onSubmitted: (value) {
+            setState(() => _showSuggestions = false);
+            final trimmed = value.trim();
+            if (trimmed.isNotEmpty) {
+              final matches = SafarPreviewData.searchLocations(
+                trimmed,
+                widget.appState.availableStops,
+              );
+              if (matches.isNotEmpty) {
+                setState(() => _selectedStop = matches.first);
+              }
+            }
+          },
           decoration: InputDecoration(
-            hintText: 'Where to?',
+            hintText: 'Search Kukatpally, CMREC, HITEC City...',
             prefixIcon: const Icon(LucideIcons.search, size: 18),
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
@@ -409,7 +727,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     tooltip: 'Clear search',
                     onPressed: () {
                       _searchController.clear();
-                      setState(() => _quickPick = null);
+                      setState(() {
+                        _quickPick = null;
+                        _selectedStop = null;
+                        _showSuggestions = false;
+                      });
                     },
                     icon: const Icon(LucideIcons.x, size: 16),
                   ),
@@ -426,35 +748,60 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
           ),
         ),
+        if (_showSuggestions && _searchController.text.trim().isNotEmpty)
+          _buildAutocompleteDropdown(_searchController.text),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            _QuickPickChip(
-              icon: LucideIcons.home,
-              label: 'Home',
-              selected: _quickPick == 'Home',
-              onTap: () => _toggleQuickPick('Home'),
-            ),
-            const SizedBox(width: 8),
-            _QuickPickChip(
-              icon: LucideIcons.graduationCap,
-              label: 'College',
-              selected: _quickPick == 'College',
-              onTap: () => _toggleQuickPick('College'),
-            ),
-            const Spacer(),
-            if (_selectedStop != null)
-              TextButton.icon(
-                onPressed: () => setState(() => _selectedStop = null),
-                icon: const Icon(LucideIcons.x, size: 14),
-                label: Text(
-                  _selectedStop!.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
-                ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _QuickPickChip(
+                icon: LucideIcons.home,
+                label: 'Home',
+                savedStopName: homeSaved?.name,
+                selected: _quickPick == 'Home',
+                onTap: () => _toggleQuickPick('Home'),
+                onEdit: () => _configureSavedPlace('Home'),
               ),
-          ],
+              const SizedBox(width: 8),
+              _QuickPickChip(
+                icon: LucideIcons.graduationCap,
+                label: 'College',
+                savedStopName: collegeSaved?.name,
+                selected: _quickPick == 'College',
+                onTap: () => _toggleQuickPick('College'),
+                onEdit: () => _configureSavedPlace('College'),
+              ),
+              const SizedBox(width: 8),
+              _QuickPickChip(
+                icon: LucideIcons.briefcase,
+                label: 'Work',
+                savedStopName: workSaved?.name,
+                selected: _quickPick == 'Work',
+                onTap: () => _toggleQuickPick('Work'),
+                onEdit: () => _configureSavedPlace('Work'),
+              ),
+              if (_selectedStop != null) ...[
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {
+                      _selectedStop = null;
+                      _quickPick = null;
+                    });
+                  },
+                  icon: const Icon(LucideIcons.x, size: 14),
+                  label: Text(
+                    _selectedStop!.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         _VehicleSegmentedToggle(
@@ -737,52 +1084,84 @@ class _ExploreScreenState extends State<ExploreScreen> {
 class _QuickPickChip extends StatelessWidget {
   final IconData icon;
   final String label;
+  final String? savedStopName;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback onEdit;
 
   const _QuickPickChip({
     required this.icon,
     required this.label,
+    this.savedStopName,
     required this.selected,
     required this.onTap,
+    required this.onEdit,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? SafarColors.emeraldSoft : SafarColors.bgSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: selected ? SafarColors.emerald : SafarColors.borderSubtle,
+    final isSaved = savedStopName != null;
+    return Tooltip(
+      message: isSaved
+          ? '$label: $savedStopName (long-press or tap edit to change)'
+          : 'Tap to set your $label location',
+      child: Material(
+        color: selected ? SafarColors.emeraldSoft : SafarColors.bgSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: selected
+                ? SafarColors.emerald
+                : isSaved
+                ? SafarColors.emerald.withValues(alpha: 0.4)
+                : SafarColors.borderSubtle,
+          ),
         ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: selected ? SafarColors.emerald : SafarColors.textMuted,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  color: selected
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onEdit,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.only(left: 12, right: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
+                  color: selected || isSaved
                       ? SafarColors.emerald
-                      : SafarColors.textPrimary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
+                      : SafarColors.textMuted,
                 ),
-              ),
-            ],
+                const SizedBox(width: 7),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: selected
+                        ? SafarColors.emerald
+                        : SafarColors.textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                InkWell(
+                  onTap: onEdit,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      isSaved ? LucideIcons.pencil : LucideIcons.plus,
+                      size: 13,
+                      color: selected
+                          ? SafarColors.emerald
+                          : SafarColors.textMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

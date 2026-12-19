@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:safar_client/safar_client.dart';
 
@@ -6,6 +8,7 @@ import '../models/safar_models.dart';
 import '../services/location_service.dart';
 import '../services/safar_backend_client.dart';
 import '../services/safar_backend_mapper.dart';
+import '../services/saved_places_storage.dart';
 
 /// Central application state backed by live Serverpod PostgreSQL endpoints.
 class SafarAppState extends ChangeNotifier {
@@ -33,6 +36,12 @@ class SafarAppState extends ChangeNotifier {
   bool _isLocating = false;
   String? _locationMessage;
 
+  final SafarSavedPlacesStorage _placesStorage =
+      createSafarSavedPlacesStorage();
+  final Map<String, CampusStop> _savedPlaces = {};
+
+  static const String _savedPlacesStorageKey = 'safar_saved_places_v1';
+
   RideSearchQuery? _lastSearchQuery;
   PassengerRequest? _activePassengerRequest;
   List<RideMatchPreview> _searchResults = const [];
@@ -44,6 +53,7 @@ class SafarAppState extends ChangeNotifier {
     this.locationGateway = const SafarLocationService(),
     bool initiallyAuthenticated = false,
   }) : _isAuthenticated = initiallyAuthenticated {
+    _loadSavedPlaces();
     if (initiallyAuthenticated) {
       Future.microtask(refreshAllData);
     }
@@ -79,6 +89,60 @@ class SafarAppState extends ChangeNotifier {
   CampusStop? get currentLocationStop => _currentLocationStop;
   bool get isLocating => _isLocating;
   String? get locationMessage => _locationMessage;
+
+  Map<String, CampusStop> get savedPlaces => Map.unmodifiable(_savedPlaces);
+  CampusStop? savedPlace(String label) => _savedPlaces[label];
+
+  void _loadSavedPlaces() {
+    final raw = _placesStorage.read(_savedPlacesStorageKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        for (final entry in decoded.entries) {
+          if (entry.value is Map<String, dynamic>) {
+            _savedPlaces[entry.key] = CampusStop.fromJson(
+              entry.value as Map<String, dynamic>,
+            );
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _persistSavedPlaces() {
+    final encoded = jsonEncode(
+      _savedPlaces.map((key, value) => MapEntry(key, value.toJson())),
+    );
+    _placesStorage.write(_savedPlacesStorageKey, encoded);
+  }
+
+  /// Saves a preferred location under [label] (`Home`, `College`, or `Work`).
+  void setSavedPlace(String label, CampusStop stop) {
+    final normalized = stop.isCurrentGps
+        ? CampusStop(
+            id: 'saved_${label.toLowerCase()}',
+            name: stop.name.replaceFirst('My Current Location', label),
+            area: stop.area,
+            mapX: stop.mapX,
+            mapY: stop.mapY,
+            latitude: stop.latitude,
+            longitude: stop.longitude,
+            activeCommuters: stop.activeCommuters,
+          )
+        : stop;
+    _savedPlaces[label] = normalized;
+    _persistSavedPlaces();
+    notifyListeners();
+  }
+
+  /// Removes a saved location label (`Home`, `College`, or `Work`).
+  void clearSavedPlace(String label) {
+    if (_savedPlaces.remove(label) != null) {
+      _persistSavedPlaces();
+      notifyListeners();
+    }
+  }
 
   /// All curated Hyderabad hubs plus the user's live GPS location when acquired.
   List<CampusStop> get availableStops => [
@@ -288,6 +352,7 @@ class SafarAppState extends ChangeNotifier {
       musicFriendly: _profile.musicFriendly,
       quietRide: _profile.quietRide,
       campusOnly: _profile.campusOnly,
+      profileImage: _profile.profileImage,
       vehicle: _profile.vehicle,
     );
   }
@@ -705,20 +770,22 @@ class SafarAppState extends ChangeNotifier {
     await refreshAllData();
   }
 
-  /// Updates user name/college on Serverpod and local preference toggles.
+  /// Updates user name/college/profile photo on Serverpod and local preference toggles.
   Future<void> updateBackendProfile({
     String? name,
     String? college,
+    String? profileImage,
     StudentProfile? localPreferences,
   }) async {
     if (localPreferences != null) {
       _profile = localPreferences;
       notifyListeners();
     }
-    if (name != null || college != null) {
+    if (name != null || college != null || profileImage != null) {
       final updated = await backend.updateUserProfile(
         name: name,
         college: college,
+        profileImage: profileImage,
       );
       _backendUser = updated;
       _syncProfileStats(

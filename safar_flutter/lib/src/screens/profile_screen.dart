@@ -1,10 +1,13 @@
+import 'dart:convert';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:safar_client/safar_client.dart';
+// import 'package:safar_client/safar_client.dart';
 
 import '../animations/safar_motion.dart';
 import '../models/safar_models.dart';
+import '../services/image_picker_service.dart';
 import '../services/safar_backend_client.dart';
 import '../state/safar_app_state.dart';
 import '../theme/safar_theme.dart';
@@ -22,6 +25,8 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  // Hidden for final submission — uncomment along with the diagnostics Card below to re-enable.
+  /*
   bool _checkingBackend = false;
   bool _showDebugInfo = false;
   BackendHealth? _backendHealth;
@@ -48,6 +53,282 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _checkingBackend = false;
       });
     }
+  }
+  */
+
+  Future<void> _saveProfilePhoto(String imageValue) async {
+    try {
+      await widget.appState.updateBackendProfile(profileImage: imageValue);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            imageValue.isEmpty
+                ? 'Profile photo removed.'
+                : 'Profile photo updated.',
+          ),
+        ),
+      );
+    } on SafarApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update profile photo: $e')),
+      );
+    }
+  }
+
+  Future<void> _showProfilePhotoSheet(StudentProfile profile) async {
+    final hasPhoto =
+        profile.profileImage != null && profile.profileImage!.trim().isNotEmpty;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: SafarColors.bgSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: SafarColors.borderStrong,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Profile Photo',
+                style: TextStyle(
+                  color: SafarColors.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                leading: const Icon(
+                  LucideIcons.imagePlus,
+                  color: SafarColors.emerald,
+                  size: 20,
+                ),
+                title: const Text('Upload photo from device'),
+                subtitle: const Text(
+                  'Auto-cropped square avatar (saved to your profile)',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: SafarColors.textSecondary,
+                  ),
+                ),
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  final dataUrl = await pickSafarProfileImageDataUrl();
+                  if (dataUrl == null || !mounted) return;
+                  await _saveProfilePhoto(dataUrl);
+                },
+              ),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                leading: const Icon(
+                  LucideIcons.link,
+                  color: SafarColors.emerald,
+                  size: 20,
+                ),
+                title: const Text('Use image URL'),
+                subtitle: const Text(
+                  'Paste a direct https:// image link',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: SafarColors.textSecondary,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _promptProfilePhotoUrl(profile);
+                },
+              ),
+              if (hasPhoto)
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  leading: const Icon(
+                    LucideIcons.trash2,
+                    color: SafarColors.coral,
+                    size: 20,
+                  ),
+                  title: const Text(
+                    'Remove current photo',
+                    style: TextStyle(color: SafarColors.coral),
+                  ),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _saveProfilePhoto('');
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _promptProfilePhotoUrl(StudentProfile profile) async {
+    final initial =
+        (profile.profileImage != null &&
+                profile.profileImage!.startsWith('http'))
+            ? profile.profileImage!
+            : '';
+    final urlCtrl = TextEditingController(text: initial);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: SafarColors.bgSurface,
+        title: const Text('Set Profile Photo URL'),
+        content: TextField(
+          controller: urlCtrl,
+          keyboardType: TextInputType.url,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Image URL',
+            hintText: 'https://example.com/photo.jpg',
+            prefixIcon: Icon(LucideIcons.link, size: 18),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    final url = urlCtrl.text.trim();
+    urlCtrl.dispose();
+    if (confirmed != true || !mounted) return;
+    if (url.isEmpty) {
+      await _saveProfilePhoto('');
+      return;
+    }
+    final uri = Uri.tryParse(url);
+    if (uri == null || !(uri.isScheme('https') || uri.isScheme('http'))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter a valid http:// or https:// image URL.'),
+        ),
+      );
+      return;
+    }
+    await _saveProfilePhoto(url);
+  }
+
+  Widget _buildProfileAvatar(StudentProfile profile) {
+    final rawImage = profile.profileImage?.trim();
+    Widget fallbackInitial() => Center(
+      child: Text(
+        profile.fullName.isNotEmpty ? profile.fullName[0].toUpperCase() : 'S',
+        style: const TextStyle(
+          color: SafarColors.emeraldBright,
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+
+    Widget avatarContent = fallbackInitial();
+    if (rawImage != null && rawImage.isNotEmpty) {
+      if (rawImage.startsWith('data:image/')) {
+        final commaIdx = rawImage.indexOf(',');
+        if (commaIdx != -1) {
+          try {
+            final bytes = base64Decode(rawImage.substring(commaIdx + 1));
+            avatarContent = Image.memory(
+              bytes,
+              width: 60,
+              height: 60,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallbackInitial(),
+            );
+          } catch (_) {
+            avatarContent = fallbackInitial();
+          }
+        }
+      } else if (rawImage.startsWith('http://') ||
+          rawImage.startsWith('https://')) {
+        avatarContent = Image.network(
+          rawImage,
+          width: 60,
+          height: 60,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallbackInitial(),
+        );
+      }
+    }
+
+    return Tooltip(
+      message: 'Tap to change profile photo',
+      child: GestureDetector(
+        onTap: () => _showProfilePhotoSheet(profile),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: const BoxDecoration(
+                color: SafarColors.emeraldSoft,
+                shape: BoxShape.circle,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: avatarContent,
+            ),
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: SafarColors.emerald,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: SafarColors.bgSurface,
+                    width: 2,
+                  ),
+                ),
+                child: const Icon(
+                  LucideIcons.camera,
+                  size: 12,
+                  color: Color(0xFF041C0E),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _editProfileDialog(StudentProfile profile) async {
@@ -261,7 +542,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       animation: widget.appState,
       builder: (context, _) {
         final profile = widget.appState.profile;
-        final config = widget.appState.backend.config;
+        // final config = widget.appState.backend.config;
 
         return Scaffold(
           appBar: AppBar(
@@ -290,20 +571,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       padding: const EdgeInsets.all(18),
                       child: Row(
                         children: [
-                          CircleAvatar(
-                            radius: 30,
-                            backgroundColor: SafarColors.emeraldSoft,
-                            child: Text(
-                              profile.fullName.isNotEmpty
-                                  ? profile.fullName[0].toUpperCase()
-                                  : 'S',
-                              style: const TextStyle(
-                                color: SafarColors.emeraldBright,
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
+                          _buildProfileAvatar(profile),
                           const SizedBox(width: 16),
                           Expanded(
                             child: Column(
@@ -497,7 +765,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  // Live Serverpod Health Diagnostics
+                  // Live Serverpod Health Diagnostics, Demo Mode & Debug Info
+                  // Hidden (commented out) for final submission — remove /* ... */ to restore.
+                  /*
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -646,6 +916,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
+                  */
 
                   OutlinedButton.icon(
                     onPressed: () async {

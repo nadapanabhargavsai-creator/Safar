@@ -15,14 +15,15 @@ class DemoEndpoint extends Endpoint {
   }
 
   /// Idempotently seeds the Hyderabad DEMO MODE dataset and returns an
-  /// authenticated [AuthSessionResult] for the demo student (`aarav.reddy@jntuh.ac.in`).
+  /// authenticated [AuthSessionResult] for the demo student (`aarav.reddy@cmrec.ac.in`).
   Future<AuthSessionResult> enterHyderabadDemoMode(Session session) async {
     await _ensureDemoDataset(session);
-    final demoUser = await _upsertDemoUser(
+    final demoUser = await _migrateOrUpsertDemoUser(
       session,
+      legacyEmails: const ['aarav.reddy@jntuh.ac.in'],
       name: 'Aarav Reddy (Demo)',
-      email: 'aarav.reddy@jntuh.ac.in',
-      college: 'JNTUH College of Engineering, Hyderabad',
+      email: 'aarav.reddy@cmrec.ac.in',
+      college: 'CMR Engineering College (CMREC), Kandlakoya',
       rating: 4.9,
       password: 'safar2026',
     );
@@ -41,77 +42,115 @@ class DemoEndpoint extends Endpoint {
   Future<int> _ensureDemoDataset(Session session) async {
     final baseTime = DateTime.now().toUtc().add(const Duration(minutes: 45));
 
-    final riya = await _upsertDemoUser(
+    // Main demo drivers (Bhargav, Deepak, Umesh, Diya) + additional drivers.
+    // All use @cmrec.ac.in emails; legacy demo accounts migrate cleanly in place.
+    final bhargav = await _migrateOrUpsertDemoUser(
       session,
-      name: 'Riya Reddy',
-      email: 'riya.demo@jntuh.ac.in',
-      college: 'JNTUH Kukatpally',
+      legacyEmails: const ['riya.demo@jntuh.ac.in'],
+      name: 'Bhargav Sai',
+      email: 'bhargav@cmrec.ac.in',
+      college: 'CMR Engineering College (CMREC)',
       rating: 4.9,
       password: 'safar2026',
     );
-    final rohan = await _upsertDemoUser(
+    final deepak = await _migrateOrUpsertDemoUser(
       session,
-      name: 'Rohan Varma',
-      email: 'rohan.demo@iiit.ac.in',
-      college: 'IIIT Hyderabad',
+      legacyEmails: const ['rohan.demo@iiit.ac.in'],
+      name: 'Deepak Reddy',
+      email: 'deepak@cmrec.ac.in',
+      college: 'CMR Engineering College (CMREC)',
+      rating: 4.9,
+      password: 'safar2026',
+    );
+    final umesh = await _migrateOrUpsertDemoUser(
+      session,
+      legacyEmails: const ['sneha.demo@cbit.ac.in'],
+      name: 'Umesh Kumar',
+      email: 'umesh@cmrec.ac.in',
+      college: 'CMR Engineering College (CMREC)',
       rating: 4.8,
       password: 'safar2026',
     );
-    final sneha = await _upsertDemoUser(
+    final diya = await _migrateOrUpsertDemoUser(
       session,
-      name: 'Sneha Kulkarni',
-      email: 'sneha.demo@cbit.ac.in',
-      college: 'CBIT Gandipet',
+      legacyEmails: const ['karthik.demo@ou.ac.in'],
+      name: 'Diya Sharma',
+      email: 'diya@cmrec.ac.in',
+      college: 'CMR Engineering College (CMREC)',
       rating: 4.9,
       password: 'safar2026',
     );
-    final karthik = await _upsertDemoUser(
+    final rohan = await _migrateOrUpsertDemoUser(
       session,
-      name: 'Karthik Nair',
-      email: 'karthik.demo@ou.ac.in',
-      college: 'Osmania University',
+      name: 'Rohan Varma',
+      email: 'rohan.varma@cmrec.ac.in',
+      college: 'CMR Engineering College (CMREC)',
+      rating: 4.8,
+      password: 'safar2026',
+    );
+    final sneha = await _migrateOrUpsertDemoUser(
+      session,
+      name: 'Sneha Kulkarni',
+      email: 'sneha.kulkarni@cmrec.ac.in',
+      college: 'CMR Engineering College (CMREC)',
       rating: 4.7,
       password: 'safar2026',
     );
 
-    final vRiya = await _upsertVehicle(
+    final vBhargav = await _upsertVehicle(
       session,
-      ownerId: riya.id!,
+      ownerId: bhargav.id!,
       vehicleType: 'Car',
       vehicleModel: 'Hyundai i20 Sportz',
       registrationNumber: 'TS09EX4821',
       totalSeats: 4,
     );
+    final vDeepak = await _upsertVehicle(
+      session,
+      ownerId: deepak.id!,
+      vehicleType: 'Bike / Two-Wheeler',
+      vehicleModel: 'Royal Enfield Hunter 350',
+      registrationNumber: 'TS07BK9012',
+      totalSeats: 2,
+    );
+    final vUmesh = await _upsertVehicle(
+      session,
+      ownerId: umesh.id!,
+      vehicleType: 'Car',
+      vehicleModel: 'Tata Nexon EV',
+      registrationNumber: 'TS08EV2240',
+      totalSeats: 4,
+    );
+    final vDiya = await _upsertVehicle(
+      session,
+      ownerId: diya.id!,
+      vehicleType: 'Bike / Two-Wheeler',
+      vehicleModel: 'Honda Activa 6G',
+      registrationNumber: 'TS10SC3318',
+      totalSeats: 2,
+    );
     final vRohan = await _upsertVehicle(
       session,
       ownerId: rohan.id!,
       vehicleType: 'Bike / Two-Wheeler',
-      vehicleModel: 'Royal Enfield Hunter 350',
-      registrationNumber: 'TS07BK9012',
+      vehicleModel: 'Yamaha FZ-S V4',
+      registrationNumber: 'TS09TW8842',
       totalSeats: 2,
     );
     final vSneha = await _upsertVehicle(
       session,
       ownerId: sneha.id!,
       vehicleType: 'Car',
-      vehicleModel: 'Tata Nexon EV',
-      registrationNumber: 'TS08EV2240',
+      vehicleModel: 'Maruti Baleno',
+      registrationNumber: 'TS07EF2044',
       totalSeats: 4,
-    );
-    final vKarthik = await _upsertVehicle(
-      session,
-      ownerId: karthik.id!,
-      vehicleType: 'Bike / Two-Wheeler',
-      vehicleModel: 'Honda Activa 6G',
-      registrationNumber: 'TS10SC3318',
-      totalSeats: 2,
     );
 
     var seededCount = 0;
     seededCount += await _ensureActiveRide(
       session,
-      driverId: riya.id!,
-      vehicleId: vRiya.id!,
+      driverId: bhargav.id!,
+      vehicleId: vBhargav.id!,
       pickupLocation: 'Kukatpally (KPHB)',
       destination: 'HITEC City (Madhapur)',
       pickupLat: 17.4948,
@@ -125,8 +164,8 @@ class DemoEndpoint extends Endpoint {
     );
     seededCount += await _ensureActiveRide(
       session,
-      driverId: rohan.id!,
-      vehicleId: vRohan.id!,
+      driverId: deepak.id!,
+      vehicleId: vDeepak.id!,
       pickupLocation: 'Kukatpally (KPHB)',
       destination: 'HITEC City (Madhapur)',
       pickupLat: 17.4948,
@@ -140,14 +179,14 @@ class DemoEndpoint extends Endpoint {
     );
     seededCount += await _ensureActiveRide(
       session,
-      driverId: sneha.id!,
-      vehicleId: vSneha.id!,
-      pickupLocation: 'JNTUH Kukatpally',
-      destination: 'Gachibowli (IIIT-H)',
-      pickupLat: 17.4933,
-      pickupLng: 78.3914,
-      destinationLat: 17.4401,
-      destinationLng: 78.3489,
+      driverId: umesh.id!,
+      vehicleId: vUmesh.id!,
+      pickupLocation: 'Kukatpally (KPHB)',
+      destination: 'CMREC Kandlakoya',
+      pickupLat: 17.4948,
+      pickupLng: 78.3996,
+      destinationLat: 17.6048,
+      destinationLng: 78.4867,
       departureTime: baseTime.add(const Duration(minutes: 15)),
       flexibleMinutes: 30,
       availableSeats: 3,
@@ -155,8 +194,8 @@ class DemoEndpoint extends Endpoint {
     );
     seededCount += await _ensureActiveRide(
       session,
-      driverId: karthik.id!,
-      vehicleId: vKarthik.id!,
+      driverId: diya.id!,
+      vehicleId: vDiya.id!,
       pickupLocation: 'Ameerpet Metro',
       destination: 'Gachibowli (IIIT-H)',
       pickupLat: 17.4375,
@@ -168,8 +207,81 @@ class DemoEndpoint extends Endpoint {
       availableSeats: 1,
       maximumDetourKm: 3.0,
     );
+    seededCount += await _ensureActiveRide(
+      session,
+      driverId: rohan.id!,
+      vehicleId: vRohan.id!,
+      pickupLocation: 'Miyapur Metro Hub',
+      destination: 'CMREC Kandlakoya',
+      pickupLat: 17.4968,
+      pickupLng: 78.3614,
+      destinationLat: 17.6048,
+      destinationLng: 78.4867,
+      departureTime: baseTime.add(const Duration(minutes: 25)),
+      flexibleMinutes: 30,
+      availableSeats: 1,
+      maximumDetourKm: 3.5,
+    );
+    seededCount += await _ensureActiveRide(
+      session,
+      driverId: sneha.id!,
+      vehicleId: vSneha.id!,
+      pickupLocation: 'Kompally',
+      destination: 'CMREC Kandlakoya',
+      pickupLat: 17.5372,
+      pickupLng: 78.4847,
+      destinationLat: 17.6048,
+      destinationLng: 78.4867,
+      departureTime: baseTime.add(const Duration(minutes: 12)),
+      flexibleMinutes: 25,
+      availableSeats: 3,
+      maximumDetourKm: 3.5,
+    );
 
     return seededCount;
+  }
+
+  Future<User> _migrateOrUpsertDemoUser(
+    Session session, {
+    List<String> legacyEmails = const [],
+    required String name,
+    required String email,
+    required String college,
+    required double rating,
+    required String password,
+  }) async {
+    final existing = await User.db.findFirstRow(
+      session,
+      where: (t) => t.email.equals(email),
+    );
+    if (existing != null) return existing;
+
+    for (final legacyEmail in legacyEmails) {
+      final legacy = await User.db.findFirstRow(
+        session,
+        where: (t) => t.email.equals(legacyEmail),
+      );
+      if (legacy != null) {
+        return User.db.updateRow(
+          session,
+          legacy.copyWith(
+            name: name,
+            email: email,
+            college: college,
+            rating: rating,
+          ),
+        );
+      }
+    }
+
+    return _upsertDemoUser(
+      session,
+      name: name,
+      email: email,
+      college: college,
+      rating: rating,
+      password: password,
+    );
   }
 
   Future<User> _upsertDemoUser(

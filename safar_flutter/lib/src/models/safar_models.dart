@@ -34,6 +34,28 @@ class CampusStop {
   });
 
   bool get isCurrentGps => id == 'gps_current_location';
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'area': area,
+    'mapX': mapX,
+    'mapY': mapY,
+    'latitude': latitude,
+    'longitude': longitude,
+    'activeCommuters': activeCommuters,
+  };
+
+  factory CampusStop.fromJson(Map<String, dynamic> json) => CampusStop(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    area: (json['area'] as String?) ?? 'Hyderabad',
+    mapX: (json['mapX'] as num?)?.toDouble() ?? 0.5,
+    mapY: (json['mapY'] as num?)?.toDouble() ?? 0.5,
+    latitude: (json['latitude'] as num).toDouble(),
+    longitude: (json['longitude'] as num).toDouble(),
+    activeCommuters: (json['activeCommuters'] as num?)?.toInt() ?? 12,
+  );
 }
 
 /// Vehicle category supported by SAFAR.
@@ -111,6 +133,7 @@ class StudentProfile {
   final bool musicFriendly;
   final bool quietRide;
   final bool campusOnly;
+  final String? profileImage;
   final VehicleInfo? vehicle;
 
   const StudentProfile({
@@ -128,6 +151,7 @@ class StudentProfile {
     required this.musicFriendly,
     required this.quietRide,
     required this.campusOnly,
+    this.profileImage,
     this.vehicle,
   });
 
@@ -140,6 +164,8 @@ class StudentProfile {
     bool? musicFriendly,
     bool? quietRide,
     bool? campusOnly,
+    String? profileImage,
+    bool clearProfileImage = false,
     VehicleInfo? vehicle,
   }) {
     return StudentProfile(
@@ -157,6 +183,7 @@ class StudentProfile {
       musicFriendly: musicFriendly ?? this.musicFriendly,
       quietRide: quietRide ?? this.quietRide,
       campusOnly: campusOnly ?? this.campusOnly,
+      profileImage: clearProfileImage ? null : (profileImage ?? this.profileImage),
       vehicle: vehicle ?? this.vehicle,
     );
   }

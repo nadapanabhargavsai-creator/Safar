@@ -39,36 +39,36 @@ class _InMemorySafarBackend implements SafarBackendGateway {
   }
 
   void _seedHyderabad() {
-    final riyaId = _nextId++;
-    final rohanId = _nextId++;
-    final riya = User(
-      id: riyaId,
-      name: 'Riya Reddy',
-      email: 'riya@jntuh.ac.in',
-      college: 'JNTUH Kukatpally',
+    final bhargavId = _nextId++;
+    final deepakId = _nextId++;
+    final bhargav = User(
+      id: bhargavId,
+      name: 'Bhargav Sai',
+      email: 'bhargav@cmrec.ac.in',
+      college: 'CMR Engineering College (CMREC)',
       verificationStatus: VerificationStatus.verified,
       rating: 4.9,
       createdAt: DateTime.utc(2026, 12, 19),
     );
-    final rohan = User(
-      id: rohanId,
-      name: 'Rohan Varma',
-      email: 'rohan@iiit.ac.in',
-      college: 'IIIT Hyderabad',
+    final deepak = User(
+      id: deepakId,
+      name: 'Deepak Reddy',
+      email: 'deepak@cmrec.ac.in',
+      college: 'CMR Engineering College (CMREC)',
       verificationStatus: VerificationStatus.verified,
       rating: 4.8,
       createdAt: DateTime.utc(2026, 12, 19),
     );
-    _users[riyaId] = riya;
-    _users[rohanId] = rohan;
-    _usersByEmail[riya.email] = (user: riya, password: 'safar2026');
-    _usersByEmail[rohan.email] = (user: rohan, password: 'safar2026');
+    _users[bhargavId] = bhargav;
+    _users[deepakId] = deepak;
+    _usersByEmail[bhargav.email] = (user: bhargav, password: 'safar2026');
+    _usersByEmail[deepak.email] = (user: deepak, password: 'safar2026');
 
     final carId = _nextId++;
     final bikeId = _nextId++;
     _vehicles[carId] = Vehicle(
       id: carId,
-      ownerId: riyaId,
+      ownerId: bhargavId,
       vehicleType: 'Car',
       vehicleModel: 'Hyundai i20 Sportz',
       registrationNumber: 'TS09EX4821',
@@ -77,7 +77,7 @@ class _InMemorySafarBackend implements SafarBackendGateway {
     );
     _vehicles[bikeId] = Vehicle(
       id: bikeId,
-      ownerId: rohanId,
+      ownerId: deepakId,
       vehicleType: 'Bike',
       vehicleModel: 'Royal Enfield Hunter 350',
       registrationNumber: 'TS07BK9012',
@@ -90,7 +90,7 @@ class _InMemorySafarBackend implements SafarBackendGateway {
     final dep = DateTime.now().toUtc().add(const Duration(hours: 1));
     _rides[carRideId] = Ride(
       id: carRideId,
-      driverId: riyaId,
+      driverId: bhargavId,
       vehicleId: carId,
       pickupLocation: 'Kukatpally (KPHB)',
       destination: 'HITEC City (Madhapur)',
@@ -107,7 +107,7 @@ class _InMemorySafarBackend implements SafarBackendGateway {
     );
     _rides[bikeRideId] = Ride(
       id: bikeRideId,
-      driverId: rohanId,
+      driverId: deepakId,
       vehicleId: bikeId,
       pickupLocation: 'Kukatpally (KPHB)',
       destination: 'HITEC City (Madhapur)',
@@ -128,8 +128,8 @@ class _InMemorySafarBackend implements SafarBackendGateway {
     final student = User(
       id: studentId,
       name: 'Aarav Reddy',
-      email: 'aarav.reddy@jntuh.ac.in',
-      college: 'JNTUH Kukatpally',
+      email: 'aarav.reddy@cmrec.ac.in',
+      college: 'CMR Engineering College (CMREC)',
       verificationStatus: VerificationStatus.verified,
       rating: 4.9,
       createdAt: DateTime.utc(2026, 12, 19),
@@ -242,7 +242,7 @@ class _InMemorySafarBackend implements SafarBackendGateway {
   Future<AuthSessionResult> enterHyderabadDemoMode() async {
     await seedHyderabadRides();
     return loginUser(
-      email: 'aarav.reddy@jntuh.ac.in',
+      email: 'aarav.reddy@cmrec.ac.in',
       password: 'safar2026',
     );
   }
@@ -984,26 +984,31 @@ void main() {
       expect(find.text('Safar'), findsOneWidget);
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('College'), findsOneWidget);
-      expect(find.text('437 students active nearby'), findsOneWidget);
+      expect(find.text('Work'), findsOneWidget);
+      expect(find.text('491 students active nearby'), findsOneWidget);
       expect(find.byTooltip('Expand map'), findsOneWidget);
 
-      // Search "kukatpally" in "Where to?" on Explore -> finds seeded Hyderabad rides
+      // Search "kukatpally" in Explore -> shows Google Maps-style autocomplete & finds rides
       final searchField = find.byType(TextField).first;
       await tester.enterText(searchField, 'kukatpally');
       await tester.pump();
 
-      await tester.ensureVisible(find.text('Riya Reddy'));
-      expect(find.text('Riya Reddy'), findsOneWidget);
+      expect(find.text('Kukatpally Housing Board'), findsOneWidget);
+      await tester.tap(find.text('Kukatpally (KPHB)').first);
+      await tester.pump();
+
+      await tester.ensureVisible(find.text('Bhargav Sai'));
+      expect(find.text('Bhargav Sai'), findsOneWidget);
       final rideListScrollable = find.ancestor(
-        of: find.text('Riya Reddy'),
+        of: find.text('Bhargav Sai'),
         matching: find.byType(Scrollable),
       );
       await tester.scrollUntilVisible(
-        find.text('Rohan Varma'),
+        find.text('Deepak Reddy'),
         180,
         scrollable: rideListScrollable,
       );
-      expect(find.text('Rohan Varma'), findsOneWidget);
+      expect(find.text('Deepak Reddy'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField).first, '');
       await tester.pump();
@@ -1038,10 +1043,10 @@ void main() {
       await _pumpFrames(tester, 14);
 
       expect(find.byType(MatchSuccessAnimation), findsOneWidget);
-      expect(find.text('Rohan Varma'), findsOneWidget);
+      expect(find.text('Deepak Reddy'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Rohan Varma').first);
-      await tester.tap(find.text('Rohan Varma').first);
+      await tester.ensureVisible(find.text('Deepak Reddy').first);
+      await tester.tap(find.text('Deepak Reddy').first);
       await _pumpFrames(tester, 10);
 
       expect(find.text('Optimized Route'), findsOneWidget);
@@ -1148,7 +1153,7 @@ void main() {
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text('Safar'), findsOneWidget);
       expect(find.text('Find Ride'), findsOneWidget);
-      expect(find.text('Riya Reddy'), findsOneWidget);
+      expect(find.text('Bhargav Sai'), findsOneWidget);
     },
   );
 
@@ -1179,6 +1184,54 @@ void main() {
       await _pumpFrames(tester, 12);
 
       expect(find.text('Request Sent'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'supports Google Maps-style autocomplete and saving Home & College places',
+    (tester) async {
+      final backend = _InMemorySafarBackend(seedSampleHyderabadRides: true);
+      final locGateway = _FakeHyderabadLocationGateway();
+
+      await tester.pumpWidget(
+        SafarApp(
+          backend: backend,
+          locationGateway: locGateway,
+          splashDuration: const Duration(milliseconds: 20),
+          initiallyAuthenticated: true,
+        ),
+      );
+      await _pumpFrames(tester, 10);
+
+      // Typing "kukat" lists multiple Hyderabad location suggestions.
+      final searchField = find.byType(TextField).first;
+      await tester.enterText(searchField, 'kukat');
+      await tester.pump();
+      expect(find.text('Kukatpally (KPHB)'), findsWidgets);
+      expect(find.text('Kukatpally Housing Board'), findsOneWidget);
+      expect(find.text('Kukatpally Y Junction'), findsOneWidget);
+
+      // Selecting a suggestion populates the search bar and hides dropdown.
+      await tester.tap(find.text('Kukatpally Housing Board'));
+      await _pumpFrames(tester, 4);
+      expect(find.text('Kukatpally Y Junction'), findsNothing);
+      expect(find.text('Bhargav Sai'), findsOneWidget);
+
+      // Tapping unset College chip opens sheet to save a location.
+      await tester.tap(find.text('College'));
+      await _pumpFrames(tester, 8);
+      expect(find.text('Set College Location'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).last, 'cmrec');
+      await tester.pump();
+      await tester.tap(find.text('CMREC Kandlakoya').last);
+      await _pumpFrames(tester, 8);
+
+      expect(find.text('Saved "CMREC Kandlakoya" as College.'), findsOneWidget);
+      // Tapping saved College chip again toggles it off cleanly.
+      await tester.tap(find.text('College'));
+      await _pumpFrames(tester, 4);
+      expect(find.text('Bhargav Sai'), findsOneWidget);
     },
   );
 }

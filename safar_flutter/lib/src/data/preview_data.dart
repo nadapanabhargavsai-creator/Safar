@@ -153,16 +153,52 @@ class SafarPreviewData {
       longitude: 78.5522,
       activeCommuters: 28,
     ),
+    CampusStop(
+      id: 'cmrec',
+      name: 'CMREC Kandlakoya',
+      area: 'CMR Engineering College, Medchal Rd',
+      mapX: 0.62,
+      mapY: 0.08,
+      latitude: 17.6048,
+      longitude: 78.4867,
+      activeCommuters: 54,
+    ),
   ];
 
   /// Additional Hyderabad localities resolved smoothly when searched by name.
   static const Map<String, ({double lat, double lng, String area})>
       _extraHyderabadLocalities = {
+    'kukatpally housing board': (lat: 17.4932, lng: 78.4018, area: 'KPHB Colony, Kukatpally'),
+    'kphb phase 3': (lat: 17.4896, lng: 78.3965, area: 'KPHB Phase 3, Kukatpally'),
+    'kphb phase 9': (lat: 17.4847, lng: 78.3902, area: 'KPHB Phase 9, Kukatpally'),
+    'kukatpally y junction': (lat: 17.4792, lng: 78.4145, area: 'Kukatpally Metro Corridor'),
+    'nexus mall kukatpally': (lat: 17.4849, lng: 78.3889, area: 'Forum / Nexus Mall, KPHB'),
+    'jntu metro station': (lat: 17.4987, lng: 78.3888, area: 'Red Line Metro, Kukatpally'),
+    'kandlakoya': (lat: 17.6048, lng: 78.4867, area: 'CMREC Corridor, Medchal Rd'),
+    'cmr technical campus': (lat: 17.6019, lng: 78.4862, area: 'Kandlakoya, Medchal Rd'),
+    'cmr institute of technology': (lat: 17.6054, lng: 78.4859, area: 'Kandlakoya, Medchal Rd'),
+    'medchal': (lat: 17.6297, lng: 78.4814, area: 'Medchal Bus & Rail Hub'),
+    'gundlapochampally': (lat: 17.5680, lng: 78.4712, area: 'Gundlapochampally, Medchal'),
+    'maisammaguda': (lat: 17.5588, lng: 78.4513, area: 'Maisammaguda, Kompally'),
+    'suchitra': (lat: 17.5032, lng: 78.4774, area: 'Suchitra X Roads, Secunderabad'),
+    'bowenpally': (lat: 17.4706, lng: 78.4748, area: 'Bowenpally, Secunderabad'),
+    'balanagar': (lat: 17.4682, lng: 78.4488, area: 'Balanagar Metro, Hyderabad'),
+    'jeedimetla': (lat: 17.5150, lng: 78.4570, area: 'Jeedimetla, Hyderabad'),
+    'chintal': (lat: 17.5038, lng: 78.4572, area: 'Chintal, Hyderabad'),
+    'bahadurpally': (lat: 17.5476, lng: 78.4264, area: 'Bahadurpally X Roads'),
     'madhapur': (lat: 17.4486, lng: 78.3908, area: 'Madhapur, Hyderabad'),
+    'raidurg': (lat: 17.4422, lng: 78.3770, area: 'Raidurg Metro, HITEC City'),
+    'mindspace': (lat: 17.4416, lng: 78.3812, area: 'Mindspace IT Park, Madhapur'),
+    'kothaguda': (lat: 17.4601, lng: 78.3666, area: 'Kothaguda X Roads, Kondapur'),
     'jubilee hills': (lat: 17.4326, lng: 78.4071, area: 'Jubilee Hills, Hyderabad'),
     'begumpet': (lat: 17.4440, lng: 78.4622, area: 'Begumpet, Hyderabad'),
     'panjagutta': (lat: 17.4259, lng: 78.4512, area: 'Panjagutta, Hyderabad'),
-    'moosapet': (lat: 17.4694, lng: 78.4237, area: 'Moosapet, Hyderabad'),
+    'somajiguda': (lat: 17.4250, lng: 78.4586, area: 'Somajiguda, Hyderabad'),
+    'khairatabad': (lat: 17.4109, lng: 78.4615, area: 'Khairatabad, Hyderabad'),
+    'lakdikapul': (lat: 17.4038, lng: 78.4614, area: 'Lakdikapul, Hyderabad'),
+    'nampally': (lat: 17.3921, lng: 78.4694, area: 'Nampally Railway Station'),
+    'koti': (lat: 17.3849, lng: 78.4836, area: 'Koti, Hyderabad'),
+    'moosapet': (lat: 17.4694, lng: 78.4237, area: 'Moosapet Metro, Kukatpally'),
     'erragadda': (lat: 17.4547, lng: 78.4317, area: 'Erragadda, Hyderabad'),
     'sr nagar': (lat: 17.4442, lng: 78.4429, area: 'SR Nagar, Hyderabad'),
     'bachupally': (lat: 17.5474, lng: 78.3852, area: 'VNR VJIET / Bachupally'),
@@ -179,43 +215,77 @@ class SafarPreviewData {
     'alwal': (lat: 17.4995, lng: 78.5042, area: 'Alwal, Secunderabad'),
     'tarnaka': (lat: 17.4271, lng: 78.5322, area: 'Tarnaka, Hyderabad'),
     'habsiguda': (lat: 17.4167, lng: 78.5419, area: 'Habsiguda, Hyderabad'),
+    'nagole': (lat: 17.3910, lng: 78.5594, area: 'Nagole Metro, Hyderabad'),
     'nanakramguda': (lat: 17.4150, lng: 78.3420, area: 'Financial District, Hyderabad'),
     'lingampally': (lat: 17.4945, lng: 78.3168, area: 'BHEL / Lingampally'),
     'uoh': (lat: 17.4567, lng: 78.3264, area: 'University of Hyderabad'),
     'bits pilani': (lat: 17.5449, lng: 78.5718, area: 'Shamirpet Campus, Hyderabad'),
   };
 
-  /// Returns matching Hyderabad hubs for [query], including extended localities.
+  /// Returns matching Hyderabad hubs for [query], ranked prefix-first like
+  /// Google Maps autocomplete, including extended localities.
   static List<CampusStop> searchLocations(String query, List<CampusStop> baseStops) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return baseStops;
 
-    final matches = <CampusStop>[
-      ...baseStops.where(
-        (s) =>
-            s.name.toLowerCase().contains(q) || s.area.toLowerCase().contains(q),
-      ),
-    ];
+    final candidates = <CampusStop>[...baseStops];
+    final seenNames = candidates.map((s) => s.name.toLowerCase()).toSet();
 
     for (final entry in _extraHyderabadLocalities.entries) {
-      if (entry.key.contains(q) || entry.value.area.toLowerCase().contains(q)) {
-        final alreadyAdded = matches.any(
-          (m) => m.name.toLowerCase() == entry.key,
+      final displayName = _formatPlaceName(entry.key);
+      if (seenNames.add(displayName.toLowerCase())) {
+        candidates.add(
+          _fromCoords(
+            id: 'hyd_${entry.key.replaceAll(' ', '_')}',
+            name: displayName,
+            area: entry.value.area,
+            lat: entry.value.lat,
+            lng: entry.value.lng,
+          ),
         );
-        if (!alreadyAdded) {
-          matches.add(
-            _fromCoords(
-              id: 'hyd_${entry.key.replaceAll(' ', '_')}',
-              name: _titleCase(entry.key),
-              area: entry.value.area,
-              lat: entry.value.lat,
-              lng: entry.value.lng,
-            ),
-          );
-        }
       }
     }
-    return matches;
+
+    final scored = <({CampusStop stop, int score})>[];
+    for (final s in candidates) {
+      final name = s.name.toLowerCase();
+      final area = s.area.toLowerCase();
+      int? score;
+      if (name == q) {
+        score = 0;
+      } else if (name.startsWith(q)) {
+        score = 1;
+      } else if (name.split(RegExp(r'[\s()/-]+')).any((w) => w.startsWith(q))) {
+        score = 2;
+      } else if (name.contains(q)) {
+        score = 3;
+      } else if (area.startsWith(q) ||
+          area.split(RegExp(r'[\s()/,.-]+')).any((w) => w.startsWith(q))) {
+        score = 4;
+      } else if (area.contains(q)) {
+        score = 5;
+      }
+      if (score != null) {
+        scored.add((stop: s, score: score));
+      }
+    }
+
+    scored.sort((a, b) {
+      final cmp = a.score.compareTo(b.score);
+      if (cmp != 0) return cmp;
+      return b.stop.activeCommuters.compareTo(a.stop.activeCommuters);
+    });
+
+    return scored.map((e) => e.stop).toList();
+  }
+
+  static String _formatPlaceName(String key) {
+    const acronyms = {'kphb', 'jntu', 'cmr', 'cmrec', 'uoh', 'bits', 'sr'};
+    return key
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .map((w) => acronyms.contains(w) ? w.toUpperCase() : w[0].toUpperCase() + w.substring(1))
+        .join(' ');
   }
 
   /// Resolves any typed Hyderabad locality text into a usable [CampusStop].
@@ -279,20 +349,12 @@ class SafarPreviewData {
     );
   }
 
-  static String _titleCase(String text) {
-    return text
-        .split(' ')
-        .where((w) => w.isNotEmpty)
-        .map((w) => w[0].toUpperCase() + w.substring(1))
-        .join(' ');
-  }
-
   static StudentProfile defaultProfile() {
     return const StudentProfile(
       id: 'student_preview_01',
       fullName: 'Aarav Reddy',
-      collegeEmail: 'aarav.reddy@jntuh.ac.in',
-      collegeName: 'JNTUH College of Engineering, Hyderabad',
+      collegeEmail: 'aarav.reddy@cmrec.ac.in',
+      collegeName: 'CMR Engineering College (CMREC), Kandlakoya',
       departmentYear: 'B.Tech CSE • Year 3',
       rating: 4.9,
       completedTrips: 28,
@@ -335,8 +397,8 @@ class SafarPreviewData {
     return [
       RideOfferPreview(
         id: 'ride_hyd_kukatpally_1',
-        driverName: 'Riya Reddy',
-        driverCollege: 'JNTUH Kukatpally',
+        driverName: 'Bhargav Sai',
+        driverCollege: 'CMREC Kandlakoya',
         driverRating: 4.9,
         driverTrips: 42,
         verifiedVehicle: true,
@@ -364,8 +426,8 @@ class SafarPreviewData {
       ),
       RideOfferPreview(
         id: 'ride_hyd_bike_kukatpally_1',
-        driverName: 'Rohan Varma',
-        driverCollege: 'JNTUH Mechanical',
+        driverName: 'Deepak Reddy',
+        driverCollege: 'CMREC Kandlakoya',
         driverRating: 4.9,
         driverTrips: 37,
         verifiedVehicle: true,
@@ -394,8 +456,8 @@ class SafarPreviewData {
       ),
       RideOfferPreview(
         id: 'ride_hyd_car_2',
-        driverName: 'Karthik Rao',
-        driverCollege: 'IIIT Hyderabad',
+        driverName: 'Umesh Kumar',
+        driverCollege: 'CMREC Kandlakoya',
         driverRating: 4.8,
         driverTrips: 24,
         verifiedVehicle: true,
@@ -423,8 +485,8 @@ class SafarPreviewData {
       ),
       RideOfferPreview(
         id: 'ride_hyd_bike_2',
-        driverName: 'Ananya Goud',
-        driverCollege: 'Osmania University',
+        driverName: 'Diya Sharma',
+        driverCollege: 'CMREC Kandlakoya',
         driverRating: 5.0,
         driverTrips: 29,
         verifiedVehicle: true,
@@ -453,8 +515,8 @@ class SafarPreviewData {
       ),
       RideOfferPreview(
         id: 'ride_hyd_car_3',
-        driverName: 'Neha Sharma',
-        driverCollege: 'CBIT Gandipet',
+        driverName: 'Rohan Varma',
+        driverCollege: 'CMREC Kandlakoya',
         driverRating: 5.0,
         driverTrips: 31,
         verifiedVehicle: true,
@@ -482,8 +544,8 @@ class SafarPreviewData {
       ),
       RideOfferPreview(
         id: 'ride_hyd_car_4',
-        driverName: 'Siddharth Naidu',
-        driverCollege: 'Osmania University',
+        driverName: 'Sneha Kulkarni',
+        driverCollege: 'CMREC Kandlakoya',
         driverRating: 4.7,
         driverTrips: 18,
         verifiedVehicle: true,

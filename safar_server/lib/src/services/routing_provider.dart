@@ -101,6 +101,21 @@ class DemoRoadRoutingProvider implements RoadRoutingProvider {
     'lb nagar': (lat: 17.3457, lng: 78.5522),
     'dilsukhnagar': (lat: 17.3688, lng: 78.5247),
     'bits pilani hyderabad': (lat: 17.5449, lng: 78.5718),
+    'cmrec kandlakoya': (lat: 17.6048, lng: 78.4867),
+    'cmrec': (lat: 17.6048, lng: 78.4867),
+    'cmr engineering college': (lat: 17.6048, lng: 78.4867),
+    'kandlakoya': (lat: 17.6048, lng: 78.4867),
+    'medchal': (lat: 17.6297, lng: 78.4814),
+    'kompally': (lat: 17.5372, lng: 78.4847),
+    'suchitra': (lat: 17.5032, lng: 78.4774),
+    'gundlapochampally': (lat: 17.5680, lng: 78.4712),
+    'bachupally': (lat: 17.5474, lng: 78.3852),
+    'nizampet': (lat: 17.5162, lng: 78.3834),
+    'pragathi nagar': (lat: 17.5180, lng: 78.3970),
+    'kukatpally housing board': (lat: 17.4932, lng: 78.4018),
+    'balanagar': (lat: 17.4682, lng: 78.4488),
+    'raidurg': (lat: 17.4422, lng: 78.3770),
+    'mindspace': (lat: 17.4416, lng: 78.3812),
   };
 
   /// Curated demo road-segment distances (km) & durations (min) between hubs.
@@ -121,6 +136,9 @@ class DemoRoadRoutingProvider implements RoadRoutingProvider {
     'ameerpet|hitec city': (km: 9.8, min: 24),
     'secunderabad|ameerpet': (km: 6.9, min: 17),
     'osmania university|ameerpet': (km: 10.5, min: 25),
+    'kukatpally|cmrec kandlakoya': (km: 17.8, min: 34),
+    'kompally|cmrec kandlakoya': (km: 8.4, min: 16),
+    'miyapur|cmrec kandlakoya': (km: 19.6, min: 38),
   };
 
   ({double lat, double lng}) _resolveCoords(RouteWaypoint wp) {
