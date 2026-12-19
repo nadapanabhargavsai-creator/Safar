@@ -1,0 +1,12 @@
+### Ordered pickup/dropoff stop along a shared ride.
+class: RideStop
+table: ride_stop
+fields:
+  rideId: int, relation(parent=ride, onDelete=Cascade)
+  passengerId: int?, relation(parent=safar_user, onDelete=SetNull)
+  location: String
+  stopType: StopType
+  stopSequence: int
+indexes:
+  ride_stop_ride_seq_idx:
+    fields: rideId, stopSequence

@@ -1,0 +1,30 @@
+services:
+  # Development services
+  postgres:
+    image: ghcr.io/serverpod/postgres:16
+    ports:
+      - "8090:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: safar
+      POSTGRES_PASSWORD: "cxWWiqn24lNHqNYQ3n9dVudQeQNTRvVh"
+    volumes:
+      - safar_data:/var/lib/postgresql/data
+
+
+  # Test services
+  postgres_test:
+    image: ghcr.io/serverpod/postgres:16
+    ports:
+      - "9090:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: safar_test
+      POSTGRES_PASSWORD: "D36XgW9zQGgoAYTO_Fx6_ZwSWNuYqXWp"
+    volumes:
+      - safar_test_data:/var/lib/postgresql/data
+
+
+volumes:
+  safar_data:
+  safar_test_data:

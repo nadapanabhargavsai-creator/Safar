@@ -1,0 +1,8 @@
+### Lifecycle status of a passenger ride request.
+enum: PassengerRequestStatus
+values:
+  - searching
+  - matched
+  - confirmed
+  - cancelled
+  - expired

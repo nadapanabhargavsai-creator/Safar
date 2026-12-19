@@ -1,0 +1,21 @@
+### Passenger carpool search/ride request stored in PostgreSQL.
+class: PassengerRequest
+table: passenger_request
+fields:
+  passengerId: int, relation(parent=safar_user, onDelete=Cascade)
+  pickupLocation: String
+  destination: String
+  pickupLat: double?
+  pickupLng: double?
+  destinationLat: double?
+  destinationLng: double?
+  departureTime: DateTime
+  flexibleMinutes: int
+  passengerCount: int
+  status: PassengerRequestStatus
+  createdAt: DateTime
+indexes:
+  passenger_req_passenger_idx:
+    fields: passengerId
+  passenger_req_status_time_idx:
+    fields: status, departureTime

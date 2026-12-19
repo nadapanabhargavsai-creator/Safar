@@ -1,0 +1,17 @@
+### Student user profile stored in PostgreSQL.
+class: User
+table: safar_user
+fields:
+  name: String
+  email: String
+  college: String
+  profileImage: String?
+  verificationStatus: VerificationStatus
+  rating: double
+  createdAt: DateTime
+indexes:
+  safar_user_email_idx:
+    fields: email
+    unique: true
+  safar_user_college_idx:
+    fields: college

@@ -1,0 +1,6 @@
+### Verification status of a student account.
+enum: VerificationStatus
+values:
+  - pending
+  - verified
+  - rejected

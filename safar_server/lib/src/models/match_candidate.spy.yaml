@@ -1,0 +1,8 @@
+### Ranked compatible ride candidate returned by MatchingEndpoint.
+class: MatchCandidate
+fields:
+  ride: Ride
+  driver: User
+  vehicle: Vehicle
+  compatibility: CompatibilityBreakdown
+  optimizedRoute: RouteOptimizationResult

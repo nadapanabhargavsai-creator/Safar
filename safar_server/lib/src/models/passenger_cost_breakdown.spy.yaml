@@ -1,0 +1,9 @@
+### Fair petrol cost contribution for a single passenger in a shared ride.
+class: PassengerCostBreakdown
+fields:
+  passengerId: int
+  passengerName: String
+  pickupLocation: String
+  destination: String
+  sharedDistanceKm: double
+  estimatedPetrolContribution: double

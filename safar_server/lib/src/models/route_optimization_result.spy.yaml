@@ -1,0 +1,13 @@
+### Optimized shared route sequence and cost/time estimates.
+class: RouteOptimizationResult
+fields:
+  optimizedStops: List<String>
+  stops: List<RideStop>
+  originalDistance: double
+  estimatedDistance: double
+  estimatedDuration: int
+  estimatedArrivalTime: DateTime
+  estimatedCost: double
+  detourKm: double
+  routingProvider: String
+  isSimulatedRouting: bool

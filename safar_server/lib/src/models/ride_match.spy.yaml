@@ -1,0 +1,19 @@
+### Match and join request linking a ride with passenger(s) and optimized route metrics.
+class: RideMatch
+table: ride_match
+fields:
+  rideId: int, relation(parent=ride, onDelete=Cascade)
+  passengerRequestId: int?, relation(parent=passenger_request, onDelete=SetNull)
+  passengerIds: List<int>
+  optimizedStops: List<String>
+  estimatedDistance: double
+  estimatedDuration: int
+  estimatedCost: double
+  compatibilityScore: double
+  status: RideMatchStatus
+  createdAt: DateTime
+indexes:
+  ride_match_ride_status_idx:
+    fields: rideId, status
+  ride_match_request_idx:
+    fields: passengerRequestId

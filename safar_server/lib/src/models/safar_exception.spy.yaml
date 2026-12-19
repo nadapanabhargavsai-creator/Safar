@@ -1,0 +1,5 @@
+### Structured domain exception returned by SAFAR Serverpod endpoints.
+exception: SafarException
+fields:
+  code: String
+  message: String

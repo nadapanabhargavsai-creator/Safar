@@ -1,0 +1,8 @@
+### Lifecycle status of a driver ride offer.
+enum: RideStatus
+values:
+  - active
+  - full
+  - inProgress
+  - completed
+  - cancelled

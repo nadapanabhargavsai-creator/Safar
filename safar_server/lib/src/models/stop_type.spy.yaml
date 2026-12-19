@@ -1,0 +1,7 @@
+### Type of stop along a shared ride route.
+enum: StopType
+values:
+  - driverStart
+  - passengerPickup
+  - passengerDropoff
+  - driverEnd

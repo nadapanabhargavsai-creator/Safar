@@ -1,0 +1,19 @@
+### Health and readiness status returned by the SAFAR backend.
+class: BackendHealth
+fields:
+  ### Overall service status: "ok" or "degraded".
+  status: String
+  ### Service identifier.
+  service: String
+  ### Active Serverpod run mode (development, test, staging, production).
+  environment: String
+  ### Whether the PostgreSQL database connection succeeded.
+  databaseConnected: bool
+  ### Measured PostgreSQL round-trip latency in milliseconds, if connected.
+  databaseLatencyMs: int?
+  ### Current backend UTC timestamp.
+  serverTimeUtc: DateTime
+  ### Application version string.
+  version: String
+  ### Human-readable diagnostic message.
+  message: String

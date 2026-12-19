@@ -1,0 +1,7 @@
+### Status of a ride match / join request.
+enum: RideMatchStatus
+values:
+  - pending
+  - accepted
+  - rejected
+  - cancelled

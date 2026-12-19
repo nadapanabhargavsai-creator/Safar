@@ -1,0 +1,18 @@
+### Compatibility analysis between a driver ride and one or more passenger requests.
+class: CompatibilityBreakdown
+fields:
+  compatibilityScore: double
+  directionAlignment: double
+  routeOverlapRatio: double
+  preferenceScore: double
+  detourKm: double
+  timeDeltaMinutes: int
+  originalDistanceKm: double
+  estimatedDistanceKm: double
+  estimatedDurationMin: int
+  estimatedArrivalTime: DateTime
+  estimatedCost: double
+  suitable: bool
+  routingProvider: String
+  explanation: String
+  reasons: List<String>

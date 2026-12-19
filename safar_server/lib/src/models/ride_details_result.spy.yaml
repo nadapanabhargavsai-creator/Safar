@@ -1,0 +1,8 @@
+### Detailed ride view including driver, vehicle, ordered stops, and confirmed passengers.
+class: RideDetailsResult
+fields:
+  ride: Ride
+  driver: User
+  vehicle: Vehicle
+  stops: List<RideStop>
+  confirmedPassengers: List<User>

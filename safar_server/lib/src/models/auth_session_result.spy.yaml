@@ -1,0 +1,6 @@
+### Authentication response containing the student profile and bearer token.
+class: AuthSessionResult
+fields:
+  user: User
+  token: String
+  expiresAt: DateTime

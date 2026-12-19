@@ -1,0 +1,35 @@
+matching:
+  - findMatches:
+  - calculateCompatibility:
+  - optimizeSharedRoute:
+  - planMultiPassengerRide:
+passenger:
+  - createPassengerRequest:
+  - getPassengerRequests:
+  - cancelPassengerRequest:
+ride:
+  - createRide:
+  - getAvailableRides:
+  - getRideDetails:
+  - updateRide:
+  - cancelRide:
+rideMatch:
+  - requestToJoin:
+  - acceptRequest:
+  - rejectRequest:
+  - getMatchDetails:
+  - getConfirmedPassengers:
+user:
+  - registerUser:
+  - loginUser:
+  - getUserProfile:
+  - updateUserProfile:
+  - logoutUser:
+vehicle:
+  - addVehicle:
+  - getUserVehicles:
+  - updateVehicle:
+greeting:
+  - hello:
+health:
+  - check:

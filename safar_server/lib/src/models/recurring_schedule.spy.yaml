@@ -1,0 +1,18 @@
+### Optional stretch feature: recurring campus commute schedule.
+class: RecurringSchedule
+table: recurring_schedule
+fields:
+  userId: int, relation(parent=safar_user, onDelete=Cascade)
+  vehicleId: int?, relation(parent=vehicle, onDelete=SetNull)
+  role: String
+  pickupLocation: String
+  destination: String
+  daysOfWeek: List<int>
+  departureMinutesFromMidnight: int
+  flexibleMinutes: int
+  seatsOrPassengers: int
+  isActive: bool
+  createdAt: DateTime
+indexes:
+  recurring_schedule_user_idx:
+    fields: userId

@@ -1,0 +1,16 @@
+### Vehicle owned by a student driver.
+class: Vehicle
+table: vehicle
+fields:
+  ownerId: int, relation(parent=safar_user, onDelete=Cascade)
+  vehicleType: String
+  vehicleModel: String
+  registrationNumber: String
+  totalSeats: int
+  createdAt: DateTime
+indexes:
+  vehicle_owner_idx:
+    fields: ownerId
+  vehicle_reg_idx:
+    fields: registrationNumber
+    unique: true

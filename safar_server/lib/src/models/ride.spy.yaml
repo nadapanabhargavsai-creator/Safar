@@ -1,0 +1,23 @@
+### Driver ride offer stored in PostgreSQL.
+class: Ride
+table: ride
+fields:
+  driverId: int, relation(parent=safar_user, onDelete=Cascade)
+  vehicleId: int, relation(parent=vehicle, onDelete=Restrict)
+  pickupLocation: String
+  destination: String
+  pickupLat: double?
+  pickupLng: double?
+  destinationLat: double?
+  destinationLng: double?
+  departureTime: DateTime
+  flexibleMinutes: int
+  availableSeats: int
+  maximumDetourKm: double
+  status: RideStatus
+  createdAt: DateTime
+indexes:
+  ride_driver_idx:
+    fields: driverId
+  ride_status_departure_idx:
+    fields: status, departureTime

@@ -1,0 +1,21 @@
+### Complete multi-passenger ride optimization bundle and match explanation.
+class: MultiPassengerPlan
+fields:
+  ride: Ride
+  driver: User
+  vehicle: Vehicle
+  passengers: List<User>
+  requests: List<PassengerRequest>
+  optimizedStops: List<String>
+  stops: List<RideStop>
+  originalRouteDistanceKm: double
+  optimizedRouteDistanceKm: double
+  additionalDistanceKm: double
+  estimatedDurationMin: int
+  estimatedArrivalTime: DateTime
+  compatibilityScore: double
+  explanation: String
+  reasons: List<String>
+  costShares: List<PassengerCostBreakdown>
+  routingProvider: String
+  isSimulatedRouting: bool
