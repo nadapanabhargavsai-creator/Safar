@@ -288,7 +288,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               textInputAction: TextInputAction.next,
                               decoration: const InputDecoration(
                                 labelText: 'College Email',
-                                hintText: 'name@jntuh.ac.in',
+                                hintText: 'name@cmrec.ac.in',
                                 prefixIcon: Icon(LucideIcons.mail, size: 18),
                               ),
                               validator: (value) {

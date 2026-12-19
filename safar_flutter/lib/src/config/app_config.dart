@@ -33,7 +33,7 @@ class AppConfig {
   const AppConfig({
     required this.environment,
     required this.serverUrl,
-    this.requestTimeout = const Duration(seconds: 8),
+    this.requestTimeout = const Duration(seconds: 25),
     this.appName = 'SAFAR',
     this.tagline = 'Your journey, shared.',
   });

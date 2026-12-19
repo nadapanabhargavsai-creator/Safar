@@ -273,25 +273,23 @@ class SafarAppState extends ChangeNotifier {
       ),
       completedTripsOverride: completedCount,
     );
-    if (totalSaved > 0 || co2 > 0) {
-      _profile = StudentProfile(
-        id: _profile.id,
-        fullName: _profile.fullName,
-        collegeEmail: _profile.collegeEmail,
-        collegeName: _profile.collegeName,
-        departmentYear: _profile.departmentYear,
-        rating: _profile.rating,
-        completedTrips: completedCount,
-        totalPetrolSavedInr: totalSaved,
-        co2SavedKg: co2,
-        verifiedStudent: _profile.verifiedStudent,
-        acPreferred: _profile.acPreferred,
-        musicFriendly: _profile.musicFriendly,
-        quietRide: _profile.quietRide,
-        campusOnly: _profile.campusOnly,
-        vehicle: _profile.vehicle,
-      );
-    }
+    _profile = StudentProfile(
+      id: _profile.id,
+      fullName: _profile.fullName,
+      collegeEmail: _profile.collegeEmail,
+      collegeName: _profile.collegeName,
+      departmentYear: _profile.departmentYear,
+      rating: _profile.rating,
+      completedTrips: completedCount,
+      totalPetrolSavedInr: totalSaved,
+      co2SavedKg: co2,
+      verifiedStudent: _profile.verifiedStudent,
+      acPreferred: _profile.acPreferred,
+      musicFriendly: _profile.musicFriendly,
+      quietRide: _profile.quietRide,
+      campusOnly: _profile.campusOnly,
+      vehicle: _profile.vehicle,
+    );
   }
 
   /// Loads active rides from `RideEndpoint.getAvailableRideCards`.
