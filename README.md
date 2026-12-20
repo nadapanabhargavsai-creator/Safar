@@ -1,157 +1,146 @@
-# SAFAR — One Platform. Endless Connections.
+<div align="center">
+  <img src="safar_flutter/assets/images/safar_logo.jpg" alt="SAFAR Logo" width="88" />
+  <h1>Safar.</h1>
+  <p><strong>One Platform. Endless Connections.</strong></p>
+  <p>Campus &amp; city carpooling for students — supporting both <strong>Cars</strong> and <strong>Bikes / Two-Wheelers</strong> with smart route matching, saved places, and fair petrol splits.</p>
 
-Student-powered campus & city carpooling application built with **Flutter**, **Dart**, **Serverpod 4.2**, and **PostgreSQL**. Supports both **Cars** and **Bikes / Two-Wheelers** with deterministic corridor matching, multi-passenger stop optimization, live GPS pickup detection, and fair petrol-split calculations.
+  <p>
+    <a href="https://safar-hyd.serverpod.space/"><strong>🌐 Live App</strong></a> ·
+    <a href="https://safar-hyd.serverpod.space/health"><strong>✅ Health Check</strong></a> ·
+    <a href="#-try-it-in-30-seconds"><strong>⚡ Demo Login</strong></a> ·
+    <a href="#-run-locally"><strong>💻 Run Locally</strong></a>
+  </p>
+
+  <p>
+    <img src="https://img.shields.io/badge/Flutter-Web%20%7C%20Mobile%20%7C%20Desktop-02569B?logo=flutter&logoColor=white" alt="Flutter" />
+    <img src="https://img.shields.io/badge/Serverpod-4.2-1A1F2B?logo=dart&logoColor=white" alt="Serverpod 4.2" />
+    <img src="https://img.shields.io/badge/PostgreSQL-Cloud%20%26%20Embedded-336791?logo=postgresql&logoColor=white" alt="PostgreSQL" />
+    <img src="https://img.shields.io/badge/Python-3%20Analytics%20CLI-3776AB?logo=python&logoColor=white" alt="Python 3" />
+  </p>
+</div>
 
 ---
 
-## Architecture & Workspace Structure
+## ✨ Key Features
+
+- **Car & Bike Pooling** — Supports 4-wheelers and 2-wheelers (automatically enforces 1 pillion seat limit for bikes).
+- **Google Maps-Style Search** — Live autocomplete across 50+ Hyderabad & CMREC areas (`Kukatpally`, `KPHB`, `CMREC Kandlakoya`, `HITEC City`, `Gachibowli`, `Medchal`, `Kompally`, and more) plus custom locality entry.
+- **Saved Places (`Home`, `College`, `Work`)** — Save, edit, or remove favourite locations with GPS support, persisted in browser storage.
+- **Smart Route Matching** — Ranks rides by corridor alignment (40%), departure time (25%), detour efficiency (20%), and preferences (15%), with pickup-before-dropoff stop optimization and fair petrol split.
+- **Student Profiles & Photos** — Verified `.ac.in` / `.edu` student accounts with salted HMAC-SHA256 passwords, profile editing, and profile photo upload (auto-cropped `256×256` JPEG) or image URL.
+- **Safe Booking Flow** — PostgreSQL row-locked seat requests (`Request → Accept / Reject / Cancel / Complete`) so seats never double-book.
+- **Python Corridor Analytics** — Zero-dependency Python script for road-distance, fuel-split, CO₂ savings, and live health checks.
+
+---
+
+## ⚡ Try It in 30 Seconds
+
+1. Open **[https://safar-hyd.serverpod.space/](https://safar-hyd.serverpod.space/)**.
+2. Click **`DEMO MODE · Seed Hyderabad & Enter`** — or click **`Fill Sample Student Credentials → Continue to Safar`**:
+   - **Email:** `aarav.reddy@cmrec.ac.in`
+   - **Password:** `safar2026`
+3. Explore live rides from **Bhargav Sai**, **Deepak Reddy**, **Umesh Kumar**, **Diya Sharma**, **Rohan Varma**, and **Sneha Kulkarni**.
+4. Try typing `kukat` or `cmrec` in search, saving **Home / College / Work**, requesting a seat, or uploading a profile photo.
+
+---
+
+## 🛠 Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| **Frontend** | Flutter, Dart, `flutter_map` (OpenStreetMap), Lucide Icons |
+| **Backend** | Serverpod 4.2 (Dart) with typed RPC client (`safar_client`) |
+| **Database** | PostgreSQL (Serverpod Cloud in prod, Embedded PostgreSQL locally) |
+| **Analytics CLI** | Python 3 (stdlib only — `scripts/safar_analytics.py`) |
+| **Hosting & CI** | Serverpod Cloud (`safar-hyd`) & GitHub Actions |
+
+---
+
+## 📁 Project Structure
 
 ```text
 safar/
-├── .github/workflows/           # CI (analyze, format, tests, Serverpod Cloud deploy)
-├── pubspec.yaml                 # Dart pub workspace root
-├── safar_server/                # Serverpod 4.2 backend + Embedded/Cloud PostgreSQL
-│   ├── bin/main.dart            # Server entrypoint (:8080 API, :8082 Web/Health)
-│   ├── config/
-│   │   ├── development.yaml     # Local dev config (Embedded PostgreSQL)
-│   │   ├── test.yaml            # Automated test config (Embedded PostgreSQL)
-│   │   ├── staging.yaml         # Staging host & PostgreSQL SSL template
-│   │   ├── production.yaml      # Production host & PostgreSQL SSL template
-│   │   └── passwords.example.yaml
-│   ├── lib/src/
-│   │   ├── models/              # .spy.yaml protocol & PostgreSQL table definitions
-│   │   ├── endpoints/           # User, Vehicle, Ride, Passenger, Matching, RideMatch, Demo, Health
-│   │   └── services/            # AuthService, ValidationService, MatchingEngine, RoutingProvider
-│   ├── migrations/              # Serverpod PostgreSQL migrations
-│   ├── test/
-│   │   ├── unit/matching_engine_test.dart
-│   │   └── integration/safar_backend_test.dart
-│   └── web/app/                 # Compiled Flutter Web app served at /
-├── safar_client/                # Generated Serverpod typed client (do not edit manually)
-└── safar_flutter/               # Adaptive cross-platform Flutter app (Web, Android, Desktop)
-    ├── assets/config.json       # Default local API URL fallback
-    ├── assets/images/           # SAFAR brand logo
-    └── lib/src/
-        ├── animations/          # Native Flutter 2D road, car & transition animations
-        ├── config/              # SAFAR_ENV & SERVER_URL configuration loader
-        ├── screens/             # Splash, Auth, Explore, Offer Ride, Find Ride, Matches, Route Details, Confirmation, My Rides, Profile
-        ├── services/            # Serverpod RPC gateway, GPS location service, DTO mappers
-        ├── state/               # ChangeNotifier application state backed by live Serverpod endpoints
-        └── widgets/             # Reusable ride cards, OpenStreetMap dark canvas, pickers
+├── safar_flutter/          # Adaptive Flutter app (Web, Android, Desktop)
+├── safar_server/           # Serverpod 4.2 backend, models, endpoints & migrations
+│   └── web/app/            # Built Flutter Web bundle served at /
+├── safar_client/           # Auto-generated typed Serverpod client
+├── scripts/
+│   └── safar_analytics.py  # Python fuel-split, CO2 & health probe script
+└── .github/workflows/      # CI checks and Serverpod Cloud deploy workflow
 ```
 
 ---
 
-## Core Backend Endpoints & Data Models
+## 💻 Run Locally
 
-- **Models (`safar_server/lib/src/models/`)**: `User`, `UserCredential` (`serverOnly`), `UserSession` (`serverOnly`), `Vehicle`, `Ride`, `PassengerRequest`, `RideMatch`, `RideStop`, `RecurringSchedule`, `CompatibilityBreakdown`, `MultiPassengerPlan`, `PassengerCostBreakdown`, `SafarException`.
-- **Auth & Users (`UserEndpoint`)**: `registerUser`, `loginUser`, `logoutUser`, `getUserProfile`, `updateUserProfile` using per-user salted 10,000-round HMAC-SHA256 password hashes and SHA-256 hashed bearer tokens.
-- **Vehicles (`VehicleEndpoint`)**: `addVehicle`, `getUserVehicles`, `updateVehicle` with strict ownership checks and two-wheeler max-seat enforcement (`<= 2` total seats / `1` pillion).
-- **Rides (`RideEndpoint`)**: `createRide`, `getAvailableRides`, `getAvailableRideCards`, `getRideDetails`, `getMyDriverRides`, `updateRide`, `cancelRide`, `completeRide`.
-- **Passengers (`PassengerEndpoint`)**: `createPassengerRequest`, `getPassengerRequests`, `getMyPassengerJourneys`, `cancelPassengerRequest`.
-- **Matching (`MatchingEndpoint`)**: `findMatches`, `calculateCompatibility`, `optimizeSharedRoute`, `planMultiPassengerRide` (ranks candidates 40% route compatibility, 25% time, 20% detour efficiency, 15% preferences; hard-enforces capacity, pickup-before-dropoff order, detour limit, and departure window; bounded to 3 passengers/bundle).
-- **Bookings (`RideMatchEndpoint`)**: `requestToJoin`, `acceptRequest`, `rejectRequest`, `cancelJoinRequest`, `getMatchDetails`, `getConfirmedPassengers` using PostgreSQL `FOR UPDATE` row locking and duplicate-request conflict guards.
-- **Demo Mode (`DemoEndpoint`)**: `enterHyderabadDemoMode`, `seedHyderabadRides` (clearly labelled `DEMO MODE`, idempotently seeds Hyderabad Car & Bike rides in PostgreSQL).
-- **Health (`HealthEndpoint` + `/health`)**: verifies live PostgreSQL connectivity and query latency.
+> Local dev uses Serverpod's **Embedded PostgreSQL** — no Docker required.
 
----
+**1. Install dependencies**
+```powershell
+dart pub get
+```
 
-## Environment Configuration
+**2. Start the backend (`:8080` API, `:8082` Health)**
+```powershell
+cd safar_server
+dart bin/main.dart --mode development --apply-migrations
+```
 
-1. **Backend secrets (`safar_server/config/passwords.yaml`)**:
-   - `passwords.yaml` is gitignored. Copy `safar_server/config/passwords.example.yaml` to `safar_server/config/passwords.yaml` for custom local overrides if needed.
-   - In Serverpod Cloud / production, set `SERVERPOD_DATABASE_PASSWORD` and `SERVERPOD_SERVICE_SECRET` via `serverpod cloud secret` / environment configuration.
-2. **PostgreSQL**:
-   - Local development and automated tests use Serverpod's **Embedded PostgreSQL** (`safar_server/config/development.yaml` / `test.yaml`), requiring no external Docker or standalone Postgres setup.
-3. **Flutter runtime configuration**:
-   - `--dart-define=SAFAR_ENV=development|staging|production`
-   - `--dart-define=SERVER_URL=https://api.your-serverpod-cloud-domain/` (defaults to `safar_flutter/assets/config.json`: `http://localhost:8080`).
+**3. Launch the Flutter web app** *(in a second terminal)*
+```powershell
+cd safar_flutter
+flutter run -d chrome --dart-define=SAFAR_ENV=development --dart-define=SERVER_URL=http://localhost:8080/
+```
 
----
-
-## Local Setup & Verification Commands
-
-From `safar/`:
-
-1. **Install dependencies:**
-   ```powershell
-   dart pub get
-   ```
-2. **Regenerate Serverpod models & client (only after editing `.spy.yaml` or endpoints):**
-   ```powershell
-   cd safar_server
-   serverpod generate
-   ```
-3. **Run all static checks & automated tests:**
-   ```powershell
-   cd safar_server
-   dart analyze
-   dart test
-
-   cd ..\safar_flutter
-   flutter analyze
-   flutter test
-   ```
-4. **Build Flutter Web & bundle into Serverpod (`web/app`):**
-   ```powershell
-   cd safar_flutter
-   flutter build web --base-href / --pwa-strategy=none
-   Remove-Item ..\safar_server\web\app -Recurse -Force -ErrorAction SilentlyContinue
-   Copy-Item build\web\* ..\safar_server\web\app -Recurse -Force
-   ```
-5. **Start the Serverpod backend + web app (`:8080` API, `:8082` Web/Health):**
-   ```powershell
-   cd safar_server
-   dart bin/main.dart --mode development --apply-migrations
-   ```
-   Open `http://localhost:8082/` in any browser, or run Flutter natively in Chrome / Android:
-   ```powershell
-   cd safar_flutter
-   flutter run -d chrome --dart-define=SAFAR_ENV=development --dart-define=SERVER_URL=http://localhost:8080/
-   ```
-6. **Build Android Release APK:**
-   ```powershell
-   cd safar_flutter
-   flutter build apk --release --dart-define=SAFAR_ENV=production --dart-define=SERVER_URL=<YOUR_SERVERPOD_API_URL>
-   ```
+**4. Run the Python analytics & live health probe**
+```powershell
+python scripts/safar_analytics.py --health https://safar-hyd.serverpod.space/health
+```
 
 ---
 
-## Two-Minute Hackathon Demo Script (Repeatable)
+## 🚀 Testing & Checks
 
-1. Open `http://localhost:8082/` → watch the animated vehicle splash screen connect to live Serverpod & PostgreSQL.
-2. On Login, click **`DEMO MODE · Seed Hyderabad & Enter`** (idempotently seeds Car & Bike Hyderabad corridors in PostgreSQL and signs in as `Aarav Reddy (Demo)`).
-3. **Explore (`Tab 1`)**: Search hubs (`kukatpally`, `hitec`), toggle `All | Car | Bike`, inspect the dark interactive Hyderabad street map (`200px` or fullscreen), and tap **`Request`** on a ride to create a live PostgreSQL join request (`Request Sent` → `View in My Rides`).
-4. **Find Ride (`Tab 3`)**: Pick any two campus hubs (or **Use GPS**), pick `Any Vehicle` / `Car Only` / `Bike / Pillion`, adjust seats/window, and tap **`Search Compatible Rides`** to show live ranked compatibility explanations & stop sequence.
-5. **Offer Ride (`Tab 2`)**: Toggle **Car** vs **Bike / Two-Wheeler** (notice pillion seat automatically locks to `1`), preview fuel split & animated route corridor, and publish to PostgreSQL.
-6. **My Rides (`Tab 4`)**: Switch between **Upcoming**, **Requests & Pending**, **Completed**, and **Cancelled / Rejected**; drivers can **Optimize** (multi-passenger bundle + pickup-before-dropoff timeline), **Accept**, **Reject**, **Complete**, or **Cancel** safely.
+```powershell
+# Backend
+cd safar_server
+dart analyze
+dart test        # 22/22 tests passing
 
----
-
-## Serverpod Cloud Deployment Instructions
-
-SAFAR is configured to deploy exclusively on **Serverpod Cloud** (see `.github/workflows/deploy.yml` and `safar_server/config/production.yaml`):
-
-1. **Authenticate the Serverpod Cloud CLI (one-time browser login):**
-   ```powershell
-   cd safar_server
-   serverpod cloud auth login
-   ```
-2. **Initialize & launch the Serverpod Cloud project (creates `scloud.yaml` & provisions managed PostgreSQL):**
-   ```powershell
-   serverpod cloud launch
-   ```
-3. **Configure `SERVER_URL` & Web Hosting:**
-   - Update `safar_server/config/production.yaml` `publicHost` values to match your assigned Serverpod Cloud API/Web URLs.
-   - Rebuild the Flutter web bundle pointing to your Serverpod Cloud API URL and copy to `safar_server/web/app/` (served directly by Serverpod Cloud's `FlutterRoute` at `/`, or hosted on compatible static hosting using `--dart-define=SERVER_URL=https://<your-api-host>/`).
-   - Run `serverpod cloud deploy` (or create a CI token with `serverpod cloud auth create-token --no-idle-ttl`, set GitHub secret `SERVERPOD_CLOUD_TOKEN`, and push to the `deploy` branch).
+# Frontend
+cd ..\safar_flutter
+flutter analyze
+flutter test     # 6/6 widget tests passing
+```
 
 ---
 
-## Known Limitations & Remaining Tasks
+## ☁️ Deploy to Serverpod Cloud
 
-- **Cloud Hosting Activation**: Live deployment to Serverpod Cloud requires an interactive account login (`serverpod cloud auth login` + `serverpod cloud launch`), so the current verified deployment runs locally via Serverpod + Embedded PostgreSQL.
-- **Android Release APK Environment**: `AndroidManifest.xml` includes `INTERNET` and location permissions, but building an APK locally (`flutter build apk --release`) requires the Android SDK (`ANDROID_HOME`), which is not installed on the current workstation.
-- **Simulated Road Routing Table**: When no external routing API key (OSRM / Google Routes) is configured, `DemoRoadRoutingProvider` estimates road distance using curated Hyderabad road segments and a `1.28x` circuity multiplier over Haversine proximity (explicitly labelled `DEMO_ROAD_ROUTING` / `demo routing` in API responses and UI).
-- **Android Keystore Signing**: Local `flutter build apk --release` signs with Android debug keys unless `SERVERPOD_APP_BUILD` + release keystore environment variables (`ANDROID_KEYSTORE_*`) are configured for Play Store distribution.
-- **Student Email Verification**: `.edu` / `.ac.*` domains auto-mark as `verified` at registration; full OTP/college-ID email confirmation is not yet enabled for the hackathon MVP.
+```powershell
+# 1. Build Flutter Web pointing at your Serverpod Cloud API
+cd safar_flutter
+flutter build web --base-href / --pwa-strategy=none --dart-define=SAFAR_ENV=production --dart-define=SERVER_URL=https://safar-hyd.api.serverpod.space/
+Remove-Item ..\safar_server\web\app -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item build\web\* ..\safar_server\web\app -Recurse -Force
+
+# 2. Deploy backend + web app
+cd ..\safar_server
+serverpod cloud auth login   # first time only
+serverpod cloud deploy
+```
+
+| Environment | URL |
+| --- | --- |
+| **Web App** | `https://safar-hyd.serverpod.space/` |
+| **API** | `https://safar-hyd.api.serverpod.space/` |
+| **Health** | `https://safar-hyd.serverpod.space/health` |
+
+---
+
+## 📌 Notes & Current MVP Scope
+
+- **Demo Road Routing:** Uses curated Hyderabad road segments with a `1.28×` circuity factor over Haversine distance when no external routing API key is configured.
+- **Email Verification:** `.ac.*` and `.edu` student emails auto-verify in the MVP (full OTP verification is planned for future releases).
+- **Android APK:** Building a signed release APK requires the Android SDK (`ANDROID_HOME`) and release keystore variables.
+- **Hidden Diagnostics Card:** The Serverpod status, `Seed Demo`, and debug toggles are kept commented out in `profile_screen.dart` for a cleaner submission UI.
